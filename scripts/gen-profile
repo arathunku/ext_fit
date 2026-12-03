@@ -11,7 +11,9 @@ defmodule ExtFit.GenProfile do
   """
   def gen_types(csv_types, version) do
     types =
-      types(csv_types)
+      csv_types
+      |> types(version)
+      |> Enum.sort_by(&elem(&1, 0))
       |> Enum.map(fn {name, %{base_type: base_type, values: values}} ->
         name = String.to_atom(name)
         base_type = String.to_atom(base_type)
@@ -30,7 +32,7 @@ defmodule ExtFit.GenProfile do
           |> Enum.sort_by(&elem(&1, 0))
 
         quote do
-          type(unquote(name), unquote(base_type), unquote(values))
+          type(unquote(name), unquote(base_type), unquote(Macro.escape(values)))
         end
       end)
 
@@ -74,10 +76,11 @@ defmodule ExtFit.GenProfile do
             opts =
               Map.drop(field, [:num, :name, :type])
               |> Enum.filter(fn {_k, v} -> is_empty_value?(v) end)
+              |> Enum.sort_by(&elem(&1, 0))
 
             if opts != [] do
               quote do
-                field(unquote(num), unquote(name), unquote(type), unquote(opts))
+                field(unquote(num), unquote(name), unquote(type), unquote(Macro.escape(opts)))
               end
             else
               quote do
@@ -110,7 +113,9 @@ defmodule ExtFit.GenProfile do
       |> IO.iodata_to_binary()
   end
 
-  defp types(csv_types) do
+  defp types(csv_types, version) do
+    [major, minor, patch] = version |> String.split(".") |> Enum.map(&String.to_integer/1)
+
     csv_types
     |> decode_type_line()
     |> Map.put("common_fields", %{
@@ -124,9 +129,9 @@ defmodule ExtFit.GenProfile do
     |> Map.put("version", %{
       base_type: "uint16",
       values: %{
-        21 => {"major", ""},
-        126 => {"minor", ""},
-        0 => {"patch", ""}
+        major => {"major", ""},
+        minor => {"minor", ""},
+        patch => {"patch", ""}
         # "Release" => {"type", 0}
       }
     })

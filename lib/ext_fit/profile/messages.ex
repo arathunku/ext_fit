@@ -20,7 +20,11 @@ defmodule ExtFit.Profile.Messages do
           ],
           type: :garmin_product
         },
-        %{name: :favero_product, ref_fields: [manufacturer: "favero_electronics"], type: :favero_product}
+        %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        }
       ]
     )
 
@@ -109,7 +113,11 @@ defmodule ExtFit.Profile.Messages do
           ],
           type: :garmin_product
         },
-        %{name: :favero_product, ref_fields: [manufacturer: "favero_electronics"], type: :favero_product}
+        %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        }
       ]
     )
   end
@@ -149,9 +157,24 @@ defmodule ExtFit.Profile.Messages do
     field(3, :count, :uint16,
       example: "1",
       subfields: [
-        %{example: "1", name: :max_per_file_type, ref_fields: [count_type: "max_per_file_type"], type: :uint16},
-        %{example: "1", name: :max_per_file, ref_fields: [count_type: "max_per_file"], type: :uint16},
-        %{example: "1", name: :num_per_file, ref_fields: [count_type: "num_per_file"], type: :uint16}
+        %{
+          example: "1",
+          name: :max_per_file_type,
+          ref_fields: [count_type: "max_per_file_type"],
+          type: :uint16
+        },
+        %{
+          example: "1",
+          name: :max_per_file,
+          ref_fields: [count_type: "max_per_file"],
+          type: :uint16
+        },
+        %{
+          example: "1",
+          name: :num_per_file,
+          ref_fields: [count_type: "num_per_file"],
+          type: :uint16
+        }
       ]
     )
   end
@@ -763,7 +786,12 @@ defmodule ExtFit.Profile.Messages do
         %{
           example: "1",
           name: :total_strokes,
-          ref_fields: [sport: "cycling", sport: "swimming", sport: "rowing", sport: "stand_up_paddleboarding"],
+          ref_fields: [
+            sport: "cycling",
+            sport: "swimming",
+            sport: "rowing",
+            sport: "stand_up_paddleboarding"
+          ],
           type: :uint32,
           units: ["strokes"]
         },
@@ -1324,7 +1352,12 @@ defmodule ExtFit.Profile.Messages do
         %{
           example: "1",
           name: :total_strokes,
-          ref_fields: [sport: "cycling", sport: "swimming", sport: "rowing", sport: "stand_up_paddleboarding"],
+          ref_fields: [
+            sport: "cycling",
+            sport: "swimming",
+            sport: "rowing",
+            sport: "stand_up_paddleboarding"
+          ],
           type: :uint32,
           units: ["strokes"]
         },
@@ -2167,8 +2200,20 @@ defmodule ExtFit.Profile.Messages do
           type: :uint16,
           units: ["watts"]
         },
-        %{example: "1", name: :cad_low_alert, ref_fields: [event: "cad_low_alert"], type: :uint16, units: ["rpm"]},
-        %{example: "1", name: :cad_high_alert, ref_fields: [event: "cad_high_alert"], type: :uint16, units: ["rpm"]},
+        %{
+          example: "1",
+          name: :cad_low_alert,
+          ref_fields: [event: "cad_low_alert"],
+          type: :uint16,
+          units: ["rpm"]
+        },
+        %{
+          example: "1",
+          name: :cad_high_alert,
+          ref_fields: [event: "cad_high_alert"],
+          type: :uint16,
+          units: ["rpm"]
+        },
         %{
           example: "1",
           name: :speed_low_alert,
@@ -2185,8 +2230,20 @@ defmodule ExtFit.Profile.Messages do
           type: :uint32,
           units: ["m/s"]
         },
-        %{example: "1", name: :hr_low_alert, ref_fields: [event: "hr_low_alert"], type: :uint8, units: ["bpm"]},
-        %{example: "1", name: :hr_high_alert, ref_fields: [event: "hr_high_alert"], type: :uint8, units: ["bpm"]},
+        %{
+          example: "1",
+          name: :hr_low_alert,
+          ref_fields: [event: "hr_low_alert"],
+          type: :uint8,
+          units: ["bpm"]
+        },
+        %{
+          example: "1",
+          name: :hr_high_alert,
+          ref_fields: [event: "hr_high_alert"],
+          type: :uint8,
+          units: ["bpm"]
+        },
         %{
           example: "1",
           name: :virtual_partner_speed,
@@ -2203,7 +2260,12 @@ defmodule ExtFit.Profile.Messages do
           type: :uint16,
           units: ["V"]
         },
-        %{example: "1", name: :course_point_index, ref_fields: [event: "course_point"], type: :message_index},
+        %{
+          example: "1",
+          name: :course_point_index,
+          ref_fields: [event: "course_point"],
+          type: :message_index
+        },
         %{example: "1", name: :timer_trigger, ref_fields: [event: "timer"], type: :timer_trigger}
       ]
     )
@@ -2292,10 +2354,24 @@ defmodule ExtFit.Profile.Messages do
     field(1, :device_type, :uint8,
       example: "1",
       subfields: [
-        %{example: "1", name: :local_device_type, ref_fields: [source_type: "local"], type: :local_device_type},
+        %{
+          example: "1",
+          name: :local_device_type,
+          ref_fields: [source_type: "local"],
+          type: :local_device_type
+        },
         %{example: "1", name: :ant_device_type, ref_fields: [source_type: "ant"], type: :uint8},
-        %{example: "1", name: :antplus_device_type, ref_fields: [source_type: "antplus"], type: :antplus_device_type},
-        %{name: :ble_device_type, ref_fields: [source_type: "bluetooth_low_energy"], type: :ble_device_type}
+        %{
+          example: "1",
+          name: :antplus_device_type,
+          ref_fields: [source_type: "antplus"],
+          type: :antplus_device_type
+        },
+        %{
+          name: :ble_device_type,
+          ref_fields: [source_type: "bluetooth_low_energy"],
+          type: :ble_device_type
+        }
       ]
     )
 
@@ -2316,7 +2392,11 @@ defmodule ExtFit.Profile.Messages do
           ],
           type: :garmin_product
         },
-        %{name: :favero_product, ref_fields: [manufacturer: "favero_electronics"], type: :favero_product}
+        %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        }
       ]
     )
 
@@ -2382,7 +2462,11 @@ defmodule ExtFit.Profile.Messages do
           ],
           type: :garmin_product
         },
-        %{name: :favero_product, ref_fields: [manufacturer: "favero_electronics"], type: :favero_product}
+        %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        }
       ]
     )
 
@@ -3220,7 +3304,13 @@ defmodule ExtFit.Profile.Messages do
     field(10, :total_cycles, :uint32,
       example: "1",
       subfields: [
-        %{example: "1", name: :total_strokes, ref_fields: [sport: "cycling"], type: :uint32, units: ["strokes"]}
+        %{
+          example: "1",
+          name: :total_strokes,
+          ref_fields: [sport: "cycling"],
+          type: :uint32,
+          units: ["strokes"]
+        }
       ],
       units: ["cycles"]
     )
@@ -3644,18 +3734,29 @@ defmodule ExtFit.Profile.Messages do
     field(4, :target_value, :uint32,
       example: "1",
       subfields: [
-        %{example: "1", name: :target_stroke_type, ref_fields: [target_type: "swim_stroke"], type: :swim_stroke},
+        %{
+          example: "1",
+          name: :target_stroke_type,
+          ref_fields: [target_type: "swim_stroke"],
+          type: :swim_stroke
+        },
         %{
           example: "1",
           name: :repeat_power,
-          ref_fields: [duration_type: "repeat_until_power_less_than", duration_type: "repeat_until_power_greater_than"],
+          ref_fields: [
+            duration_type: "repeat_until_power_less_than",
+            duration_type: "repeat_until_power_greater_than"
+          ],
           type: :workout_power,
           units: ["% or watts"]
         },
         %{
           example: "1",
           name: :repeat_hr,
-          ref_fields: [duration_type: "repeat_until_hr_less_than", duration_type: "repeat_until_hr_greater_than"],
+          ref_fields: [
+            duration_type: "repeat_until_hr_less_than",
+            duration_type: "repeat_until_hr_greater_than"
+          ],
           type: :workout_hr,
           units: ["% or bpm"]
         },
@@ -3938,7 +4039,11 @@ defmodule ExtFit.Profile.Messages do
           ],
           type: :garmin_product
         },
-        %{name: :favero_product, ref_fields: [manufacturer: "favero_electronics"], type: :favero_product}
+        %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        }
       ]
     )
 
