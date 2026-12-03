@@ -240,7 +240,8 @@ defmodule ExtFit.Types.FieldData do
       `ExtFit.Types.DevField`, or `nil` if unknown.
     * `:field_def` - the `ExtFit.Types.FieldDefinition` or `ExtFit.Types.DevFieldDefinition`
       read from the file; the source `ExtFit.Types.Field` for an expanded
-      component; `nil` for the compressed-header timestamp.
+      component, or the `ExtFit.Types.Subfield` for a component of a subfield;
+      `nil` for the compressed-header timestamp.
     * `:parent_field` - the `ExtFit.Types.ComponentField` the value was extracted
       from (the top-level one when nested), or the `ExtFit.Types.Field` when a
       subfield matched; otherwise `nil`.
@@ -252,6 +253,7 @@ defmodule ExtFit.Types.FieldData do
       expanded components and the compressed-header timestamp.
   """
   alias ExtFit.Field
+  alias ExtFit.Types.Subfield
 
   @derive {Inspect, except: ~w(bytes)a}
   defstruct field_def: nil,
@@ -268,8 +270,9 @@ defmodule ExtFit.Types.FieldData do
             nil
             | ExtFit.Types.FieldDefinition.t()
             | ExtFit.Types.DevFieldDefinition.t()
-            | ExtFit.Types.Field.t(),
-          field: nil | ExtFit.Types.Field.t() | ExtFit.Types.Subfield.t() | ExtFit.Types.DevField.t(),
+            | ExtFit.Types.Field.t()
+            | Subfield.t(),
+          field: nil | ExtFit.Types.Field.t() | Subfield.t() | ExtFit.Types.DevField.t(),
           parent_field: nil | ExtFit.Types.Field.t() | ExtFit.Types.ComponentField.t(),
           value: any(),
           raw_value: nil | number() | String.t() | list(number() | nil),

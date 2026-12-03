@@ -23,6 +23,11 @@
 
 ### Bug fixes
 
+- A field that resolves to a subfield with components expands the subfield's components, as in the FIT SDK: an `event`
+  with `event` `rear_gear_change` or `front_gear_change` decodes `rear_gear_num`, `rear_gear`, `front_gear_num` and
+  `front_gear` after `gear_change_data` (and `sport_point` its `score` and `opponent_score`, `radar_threat_alert` its
+  four `radar_threat_*` fields); before, only the components of the base field expanded and `gear_change_data` decoded
+  as a single integer
 - `ExtFit.Decode.decode/2` no longer raises on a field with 0 bytes (a size-0 field definition): it decodes as invalid
   (`raw_value` and `value` are `nil`, `bytes` is `<<>>`); before, a non-array field raised `CaseClauseError`
 - A developer field whose size isn't a multiple of its base type's size is read as bytes, as a regular field and the FIT

@@ -62,7 +62,8 @@ defmodule ExtFit.Decode do
 
   Decode accepts the following options:
 
-    - `expand_components` - (default: `true`) - whether to expand components into separate fields
+    - `expand_components` - (default: `true`) - whether to expand components into separate fields, also those of the
+       subfield a field resolves to (`gear_change_data` of an `event`, for example)
     - `processors` - (default: `ExtFit.Processor.DefaultProcessor` and `ExtFit.Processor.StandardUnitsProcessor`) -
        list of processors to apply to each record
     - `verify_crc` - (default: `true`) - whether to compare the header and file CRCs with the ones computed
@@ -536,7 +537,10 @@ defmodule ExtFit.Decode do
       |> Enum.reduce({[], rest, state}, fn %FieldData{} = fd, {fields_data, rest, state} ->
         {field_data, state} = resolve_field_data(fd, def_mesg, state, fields)
 
-        {[field_data | fields_data], rest, state}
+        {fields_data, state} =
+          expand_subfield_components(field_data, def_mesg, state, fields, [field_data | fields_data])
+
+        {fields_data, rest, state}
       end)
 
     {fields, state} = anchor_hr_event_timestamps(base_fields, fields, def_mesg, state)
@@ -625,22 +629,67 @@ defmodule ExtFit.Decode do
     {field_data, rest}
   end
 
-  defp expand_field_data(%FieldData{field_def: field_def, bytes: bin} = field_data, def_mesg, {fields, state}) do
+  defp expand_field_data(%FieldData{field_def: field_def} = field_data, def_mesg, {fields, state}) do
     fields = [field_data | fields]
 
-    cmp_bin =
-      cond do
-        field_data.raw_value == nil -> <<>>
-        def_mesg.endian == :big -> swap_element_bytes(bin, field_def.base_type.size)
-        true -> bin
-      end
-
     if state.opts.expand_components do
-      unroll_components_into_fields(field_def.field, cmp_bin, def_mesg, state, fields)
+      unroll_components_into_fields(
+        field_def.field,
+        component_source_bin(field_data, def_mesg),
+        def_mesg,
+        state,
+        fields
+      )
     else
       {fields, state}
     end
   end
+
+  # The bytes a field's components are read from: none when the field is invalid.
+  defp component_source_bin(%FieldData{raw_value: nil}, _def_mesg), do: <<>>
+
+  defp component_source_bin(%FieldData{field_def: field_def, bytes: bin}, %FitDefinition{endian: :big}),
+    do: swap_element_bytes(bin, field_def.base_type.size)
+
+  defp component_source_bin(%FieldData{bytes: bin}, _def_mesg), do: bin
+
+  # A resolved subfield with components expands them, from the field's own bytes and with the
+  # subfield's own profile, after the field itself and in component order. `resolved` is the reversed
+  # list of resolved fields so far, already holding `field_data`. A subfield component accumulating
+  # into a field is not supported (none in the profile).
+  #
+  # `bytes` is nil for a field a component expanded into (data16 expands into data): when that one
+  # resolves to a subfield its components are not expanded again, as in the SDK, which only
+  # subfield-expands fields read directly from the file (JS decoder.js:510-542, Python decoder.py:535-567).
+  # The clause head's `components: [_ | _]` only skips subfields without components early.
+  defp expand_subfield_components(
+         %FieldData{field: %Types.Subfield{components: [_ | _]} = subfield, bytes: bytes} = field_data,
+         def_mesg,
+         state,
+         fields,
+         resolved
+       )
+       when is_binary(bytes) do
+    if state.opts.expand_components do
+      # A data defined shorter than the subfield's type (size 1 or 2 instead of 4) yields nil for the
+      # components past its bits; the SDK reads the subfield's full type width (JS decoder.js:569
+      # BitStream(rawFieldValue, baseType)). The base-component path behaves the same way.
+      {expanded, state} =
+        unroll_components_into_fields(subfield, component_source_bin(field_data, def_mesg), def_mesg, state, [])
+
+      expanded
+      |> Enum.reverse()
+      |> Enum.reduce({resolved, state}, fn %FieldData{} = fd, {resolved, state} ->
+        {fd, state} = resolve_field_data(fd, def_mesg, state, fields)
+
+        {[fd | resolved], state}
+      end)
+    else
+      {resolved, state}
+    end
+  end
+
+  defp expand_subfield_components(_field_data, _def_mesg, state, _fields, resolved), do: {resolved, state}
 
   # A field a component accumulates into seeds that accumulator with its own value when read directly,
   # keyed by message and field number (JS decoder.js:347-349, 714-731; Java Decode.java:942-955).

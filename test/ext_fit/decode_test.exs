@@ -550,6 +550,138 @@ defmodule ExtFit.DecodeTest do
     end
   end
 
+  describe "the components of the resolved subfield expand" do
+    # event (21) data (num 3, uint32) holds a subfield per event. The values were read with the FIT SDK's
+    # FitCSVTool 21.222 from the same bytes (Data rows of the file with these messages):
+    #   event 43 gear_change_data 570496002, rear_gear_num 2, rear_gear 20, front_gear_num 1, front_gear 34
+    #   event 33 sport_point 458757, score 5, opponent_score 7
+    #   event 75 radar_threat_alert 672727810, radar_threat_level_max 2, radar_threat_count 3,
+    #     radar_threat_avg_approach_speed 2.5 m/s, radar_threat_max_approach_speed 4.0 m/s
+    #   event 43 data 0xFFFFFFFF: only event, event_type
+    #   event 43 gear_change_data 130816, rear_gear_num 0, rear_gear 255, front_gear_num 1, front_gear 0
+    @gear_change 2 + 20 * 256 + 1 * 65_536 + 34 * 16_777_216
+    @sport_point 5 + 7 * 65_536
+    @radar_threat_alert 2 + 3 * 256 + 25 * 65_536 + 40 * 16_777_216
+    @mixed_gear_change 0 + 255 * 256 + 1 * 65_536
+
+    @rear_gear_change 43
+    @front_gear_change 42
+    @sport_point_event 33
+    @radar_threat_alert_event 75
+
+    @event_rows [
+      {@rear_gear_change, @gear_change},
+      {@front_gear_change, @gear_change},
+      {@sport_point_event, @sport_point},
+      {@radar_threat_alert_event, @radar_threat_alert},
+      {@rear_gear_change, 0xFFFFFFFF},
+      {@rear_gear_change, @mixed_gear_change}
+    ]
+
+    test "gear_change_data expands the four gear fields, for both gear change events" do
+      [rear, front | _] = event_records(:little, @event_rows)
+
+      for record <- [rear, front] do
+        assert data_values(record) == [
+                 gear_change_data: @gear_change,
+                 rear_gear_num: 2,
+                 rear_gear: 20,
+                 front_gear_num: 1,
+                 front_gear: 34
+               ]
+      end
+    end
+
+    test "an expanded subfield component is a FieldData of the target field, like an expanded component" do
+      [record | _] = event_records(:little, @event_rows)
+
+      assert [%{field: %Types.Subfield{name: :gear_change_data} = subfield} = base, rear_gear_num | _] =
+               Enum.drop(record.fields, 2)
+
+      assert %Types.FieldData{
+               field_def: ^subfield,
+               field: %Types.Field{name: :rear_gear_num, num: 11},
+               parent_field: %Types.ComponentField{num: 11},
+               raw_value: 2,
+               value: 2.0,
+               bytes: nil
+             } = rear_gear_num
+
+      assert base.bytes == <<@gear_change::32-little>>
+    end
+
+    test "sport_point expands score and opponent_score" do
+      assert [_, _, sport_point | _] = event_records(:little, @event_rows)
+
+      assert data_values(sport_point) == [sport_point: @sport_point, score: 5, opponent_score: 7]
+    end
+
+    test "radar_threat_alert expands the four radar_threat fields with their scale" do
+      assert [_, _, _, radar | _] = event_records(:little, @event_rows)
+
+      assert data_values(radar) == [
+               radar_threat_alert: @radar_threat_alert,
+               radar_threat_level_max: 2,
+               radar_threat_count: 3,
+               radar_threat_avg_approach_speed: 2.5,
+               radar_threat_max_approach_speed: 4.0
+             ]
+
+      assert [%{raw_value: 25}, %{raw_value: 40}] = Enum.drop(radar.fields, 5)
+    end
+
+    test "an invalid data expands components without values, like an invalid component source" do
+      assert [_, _, _, _, invalid, _] = event_records(:little, @event_rows)
+
+      assert data_values(invalid) == [
+               gear_change_data: nil,
+               rear_gear_num: nil,
+               rear_gear: nil,
+               front_gear_num: nil,
+               front_gear: nil
+             ]
+    end
+
+    test "an expanded component keeps its raw value: 0 and 255 are kept as raw values" do
+      assert [_, _, _, _, _, mixed] = event_records(:little, @event_rows)
+
+      # rear_gear_num, front_gear_num and front_gear are uint8z, so 0 is their invalid value: only
+      # raw_value, not value, is asserted.
+      assert Enum.map(Enum.drop(mixed.fields, 3), & &1.raw_value) == [0, 255, 1, 0]
+    end
+
+    test "a data resolved from an expanded data16 does not expand its components again" do
+      for endian <- [:little, :big] do
+        assert {:ok, records} = Decode.decode(data16_event_file(endian, @rear_gear_change, 0x1402))
+        assert [record] = Enum.filter(records, &match?(%FitData{}, &1))
+
+        assert Enum.map(field_data_values(record), &elem(&1, 0)) ==
+                 [:event, :event_type, :data16, :gear_change_data]
+      end
+    end
+
+    test "expand_components: false leaves the subfield alone" do
+      for record <- event_records(:little, @event_rows, expand_components: false) do
+        assert [{name, _}] = data_values(record)
+        assert name in [:gear_change_data, :sport_point, :radar_threat_alert]
+      end
+    end
+
+    test "a big-endian message expands like a little-endian one" do
+      assert :big |> event_records(@event_rows) |> Enum.map(&field_data_values/1) ==
+               :little |> event_records(@event_rows) |> Enum.map(&field_data_values/1)
+    end
+
+    test "decoded records encode back to the input bytes" do
+      for endian <- [:little, :big], opts <- [[], [expand_components: false]] do
+        input = event_file(endian, @event_rows)
+
+        assert {:ok, records} = Decode.decode(input, opts)
+        assert ExtFit.Encode.encode(records) == {:ok, input}
+      end
+    end
+  end
+
   test "hr event_timestamp_12 continues from the event_timestamp read before it - garmin-fr935-cr.fit" do
     [hr | _] =
       "garmin-fr935-cr.fit"
@@ -1038,6 +1170,44 @@ defmodule ExtFit.DecodeTest do
   defp pack_bits(values, bits) do
     stream = values |> Enum.with_index() |> Enum.reduce(0, fn {v, i}, acc -> acc + Bitwise.bsl(v, bits * i) end)
     <<stream::size(length(values) * bits)-little>>
+  end
+
+  # The fields after event and event_type: the resolved subfield and its expanded components.
+  defp data_values(record), do: record |> field_data_values() |> Enum.drop(2)
+
+  defp event_records(endian, rows, opts \\ []) do
+    {:ok, records} = Decode.decode(event_file(endian, rows), opts)
+
+    Enum.filter(records, &match?(%FitData{}, &1))
+  end
+
+  # A FIT file with one event definition (event, event_type, data) and a data message per
+  # `{event, data}` row.
+  defp event_file(endian, rows) do
+    event_fit(endian, <<3, 0, 1, 0, 1, 1, 0, 3, 4, 0x86>>, for({event, data} <- rows, do: {event, data, 32}))
+  end
+
+  # A FIT file with an event definition (event, event_type, data16) and one data message of `event`
+  # holding `data16`.
+  defp data16_event_file(endian, event, data16) do
+    event_fit(endian, <<3, 0, 1, 0, 1, 1, 0, 2, 2, 0x84>>, [{event, data16, 16}])
+  end
+
+  # `definition` is the field count and the field definitions; each row is `{event, data, bits}`.
+  defp event_fit(endian, definition, rows) do
+    {arch, mesg_num} =
+      case endian do
+        :little -> {0, <<21::16-little>>}
+        :big -> {1, <<21::16-big>>}
+      end
+
+    body =
+      IO.iodata_to_binary([
+        [<<0x40, 0, arch>>, mesg_num, definition]
+        | for({event, data, bits} <- rows, do: [<<0x00, event, 3>>, uint(data, bits, endian)])
+      ])
+
+    <<14, 16, 100::16-little, byte_size(body)::32-little, ".FIT", 0, 0>> <> body <> <<0, 0>>
   end
 
   defp distances(records) when is_list(records), do: Enum.map(records, &distances/1)
