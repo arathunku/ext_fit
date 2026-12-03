@@ -20,6 +20,10 @@
   `base_type_byte` of `FieldDefinition` (the type as written, also when the decoder corrects a misaligned one),
   `extra` of `FitHeader` (header bytes past 14), `time_offset` of `FitData` (compressed timestamp headers) and
   `reserved_bits` of `FitData` and `FitDefinition`
+- The result of `ExtFit.Decode.decode/2` takes about half the heap on large files (peak heap and retained result): a
+  field equal to the one at its position in the previous data message of the same local message is the same term, so
+  the records share it instead of each holding a copy. The decoded values do not change; decoding allocates and runs
+  a few percent more, and the sharing is lost when the result is copied to another process or into ETS
 
 ### Bug fixes
 

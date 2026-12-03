@@ -1045,6 +1045,95 @@ defmodule ExtFit.DecodeTest do
     end
   end
 
+  describe "equal fields of consecutive data messages of a local message share one term" do
+    # record heart_rate (num 3, uint8) and distance (num 5, uint32)
+    @hr_distance [{3, 1, 0x02}, {5, 4, 0x86}]
+
+    test "the field equal to the one in the previous message is the same term" do
+      [first, second] =
+        decode_messages(:little, 20, [
+          {@hr_distance, [uint(100, 8, :little), uint(1000, 32, :little)]},
+          {@hr_distance, [uint(100, 8, :little), uint(1000, 32, :little)]}
+        ])
+
+      assert Enum.map(second.fields, &{Field.name(&1), &1.raw_value}) == [heart_rate: 100, distance: 1000]
+      assert first.fields |> Enum.zip(second.fields) |> Enum.all?(fn {a, b} -> :erts_debug.same(a, b) end)
+    end
+
+    test "a field that differs is kept as decoded" do
+      [first, second] =
+        decode_messages(:little, 20, [
+          {@hr_distance, [uint(100, 8, :little), uint(1000, 32, :little)]},
+          {@hr_distance, [uint(100, 8, :little), uint(2000, 32, :little)]}
+        ])
+
+      assert [hr, distance] = second.fields
+      assert :erts_debug.same(hr, hd(first.fields))
+      assert distance.raw_value == 2000
+      refute :erts_debug.same(distance, List.last(first.fields))
+    end
+
+    test "a field that is == but not === the previous one is kept as decoded (0.0 and -0.0)" do
+      # record flow (num 115, float32)
+      [first, second] =
+        decode_messages(:little, 20, [
+          {[{115, 4, 0x88}], [<<0.0::32-float-little>>]},
+          {[{115, 4, 0x88}], [<<-0.0::32-float-little>>]}
+        ])
+
+      assert [%{raw_value: a}] = first.fields
+      assert [%{raw_value: b} = flow] = second.fields
+      assert a === 0.0
+      assert b === -0.0
+      refute :erts_debug.same(flow, hd(first.fields))
+    end
+
+    test "a record after a redefinition of its local message keeps its own fields" do
+      [first, second] =
+        decode_messages(:little, 20, [
+          {[{3, 1, 0x02}], [uint(100, 8, :little)]},
+          {[{5, 4, 0x86}, {3, 1, 0x02}], [uint(1000, 32, :little), uint(100, 8, :little)]}
+        ])
+
+      assert Enum.map(second.fields, &{Field.name(&1), &1.raw_value}) == [distance: 1000, heart_rate: 100]
+      assert [%{raw_value: 100}] = first.fields
+    end
+
+    test "a record with fewer fields than the previous one" do
+      [first, second] =
+        decode_messages(:little, 20, [
+          {@hr_distance, [uint(100, 8, :little), uint(1000, 32, :little)]},
+          {[{3, 1, 0x02}], [uint(100, 8, :little)]}
+        ])
+
+      assert [hr] = second.fields
+      assert :erts_debug.same(hr, hd(first.fields))
+    end
+
+    test "a record with more fields than the previous one" do
+      [first, second] =
+        decode_messages(:little, 20, [
+          {[{3, 1, 0x02}], [uint(100, 8, :little)]},
+          {@hr_distance, [uint(100, 8, :little), uint(1000, 32, :little)]}
+        ])
+
+      assert [hr, distance] = second.fields
+      assert :erts_debug.same(hr, hd(first.fields))
+      assert distance.raw_value == 1000
+    end
+
+    test "equal fields of different local messages are not shared" do
+      defs = for local <- [0, 1], do: <<0x40 + local, 0, 0, 20::16-little, 1, 3, 1, 0x02>>
+      data = for local <- [0, 1], do: <<local, 100>>
+
+      assert [%FitData{fields: [a]}, %FitData{fields: [b]}] =
+               [defs, data] |> decode_body() |> Enum.filter(&match?(%FitData{}, &1))
+
+      assert a == b
+      refute :erts_debug.same(a, b)
+    end
+  end
+
   describe "crc verification" do
     test "only the corrupted fixtures have a CRC that does not match" do
       crcs =

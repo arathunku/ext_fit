@@ -126,7 +126,8 @@ defmodule ExtFit.Decode do
       dev_field_defs: %{},
       accumulators: %{},
       compressed_last_timestamp: 0,
-      hr_anchor_offset: 0
+      hr_anchor_offset: 0,
+      previous_fields: %{}
     }
 
     {:ok, [], data, init_state}
@@ -291,6 +292,7 @@ defmodule ExtFit.Decode do
       {:ok, record, rest, state} ->
         record = process_record(record, state)
         state = maybe_store_dev_field(record, state)
+        {record, state} = share_repeated_fields(record, state)
 
         read_data_records(rest, [record | records], state)
 
@@ -1149,6 +1151,23 @@ defmodule ExtFit.Decode do
       base_value
     end
   end
+
+  # A field equal to the one at its position in the previous data message of the same local message reuses
+  # that term, so the records share it to save memory. The sharing is lost when the result is copied to
+  # another process or into ETS.
+  defp share_repeated_fields(%FitData{fields: fields, local_mesg_num: num} = record, state) do
+    fields = share_fields(fields, Map.get(state.previous_fields, num, []))
+    {%{record | fields: fields}, put_in(state.previous_fields[num], fields)}
+  end
+
+  defp share_repeated_fields(record, state), do: {record, state}
+
+  defp share_fields([field | fields], [previous | previous_fields]) when field === previous,
+    do: [previous | share_fields(fields, previous_fields)]
+
+  defp share_fields([field | fields], [_ | previous_fields]), do: [field | share_fields(fields, previous_fields)]
+  defp share_fields(fields, []), do: fields
+  defp share_fields([], _previous_fields), do: []
 
   defp process_record(record, %{opts: %{processors: processors}}) do
     Enum.reduce(processors, record, & &1.process_record(&2))
