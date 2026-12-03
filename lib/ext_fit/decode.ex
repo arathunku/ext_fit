@@ -123,6 +123,7 @@ defmodule ExtFit.Decode do
       chunk: chunk,
       local_num_mapping: %{},
       accumulated_targets: %{},
+      all_field_defs: %{},
       dev_field_defs: %{},
       accumulators: %{},
       compressed_last_timestamp: 0,
@@ -305,10 +306,10 @@ defmodule ExtFit.Decode do
   defp read_data_record(<<_header, rest::binary>> = data, header, records, state) do
     case Map.fetch(state.local_num_mapping, header.local_mesg_num) do
       {:ok, def_mesg} ->
-        fields_size = Enum.reduce(def_mesg.field_defs ++ def_mesg.dev_field_defs, 0, &(&1.size + &2))
+        {all_field_defs, fields_size} = Map.fetch!(state.all_field_defs, header.local_mesg_num)
 
         if byte_size(rest) >= fields_size do
-          read_data_mesg(rest, header, def_mesg, state)
+          read_data_mesg(rest, header, def_mesg, all_field_defs, state)
         else
           {:error, "Truncated data message, local mesg num: #{header.local_mesg_num}", records, data}
         end
@@ -434,10 +435,14 @@ defmodule ExtFit.Decode do
       __chunk__: chunk
     }
 
+    all_field_defs = def_mesg.field_defs ++ def_mesg.dev_field_defs
+    fields_size = Enum.reduce(all_field_defs, 0, &(&1.size + &2))
+
     state =
       state
       |> put_in([:local_num_mapping, header.local_mesg_num], def_mesg)
       |> put_in([:accumulated_targets, header.local_mesg_num], accumulated_targets(def_mesg))
+      |> put_in([:all_field_defs, header.local_mesg_num], {all_field_defs, fields_size})
       |> Map.put(:chunk, next_chunk)
 
     {:ok, def_mesg, rest, state}
@@ -469,7 +474,7 @@ defmodule ExtFit.Decode do
     }
   end
 
-  defp read_data_mesg(data, header, def_mesg, state) do
+  defp read_data_mesg(data, header, def_mesg, all_field_defs, state) do
     {base_fields, state} =
       case header.time_offset do
         nil ->
@@ -495,7 +500,6 @@ defmodule ExtFit.Decode do
           }
       end
 
-    all_field_defs = def_mesg.field_defs ++ def_mesg.dev_field_defs
     {accumulated_targets, seed_first?} = Map.fetch!(state.accumulated_targets, header.local_mesg_num)
 
     {fields, rest, state} =
@@ -610,6 +614,10 @@ defmodule ExtFit.Decode do
   defp shift_values(value, offset) when is_number(value), do: value + offset
   defp shift_values(value, _offset), do: value
 
+  @unsigned_types ~w(enum uint8 uint8z byte uint16 uint32 uint64 uint16z uint32z uint64z)a
+  @signed_types ~w(sint8 sint16 sint32 sint64)a
+  @float_types ~w(float32 float64)a
+
   defp read_field_data(field_def, rest, def_mesg) do
     size = field_def.size
     <<bin::binary-size(^size), rest::binary>> = rest
@@ -708,7 +716,7 @@ defmodule ExtFit.Decode do
        ) do
     # Perf guard: the membership check keeps a field no component accumulates into off the seed
     # computation. Seeding such a key would be harmless.
-    with true <- num in accumulated_targets,
+    with true <- :lists.member(num, accumulated_targets),
          seed when seed != nil <- seed_value(raw_value) do
       seed =
         for %FieldData{field: read_field, raw_value: read_value} <- read_fields,
@@ -764,13 +772,14 @@ defmodule ExtFit.Decode do
 
       {cmp_raw_value, state} =
         if cmp_raw_value != :invalid && cmp.is_accumulated do
-          accumulator_path = [:accumulators, Access.key(def_mesg.global_mesg_num, %{}), Access.key(cmp.num, 0)]
-          accumulation_value = get_in(state, accumulator_path)
+          mesg_accumulators = Map.get(state.accumulators, def_mesg.global_mesg_num, %{})
+          accumulation_value = Map.get(mesg_accumulators, cmp.num, 0)
 
           new_cmp_raw_value = apply_compressed_accumulation(cmp_raw_value, accumulation_value, cmp.bits)
-          state = put_in(state, accumulator_path, new_cmp_raw_value)
+          mesg_accumulators = Map.put(mesg_accumulators, cmp.num, new_cmp_raw_value)
+          accumulators = Map.put(state.accumulators, def_mesg.global_mesg_num, mesg_accumulators)
 
-          {new_cmp_raw_value, state}
+          {new_cmp_raw_value, %{state | accumulators: accumulators}}
         else
           {cmp_raw_value, state}
         end
@@ -836,7 +845,7 @@ defmodule ExtFit.Decode do
 
       state =
         if fd.field_def && fd.field_def.num == Profile.Messages.field_num(:timestamp) && raw_value do
-          put_in(state, [:compressed_last_timestamp], raw_value)
+          %{state | compressed_last_timestamp: raw_value}
         else
           state
         end
@@ -909,38 +918,42 @@ defmodule ExtFit.Decode do
   end
 
   defp read_single_value(v, invalid, endian, name, size) do
-    case_result =
+    # A signed integer or float that doesn't match is `:invalid`: not `size` bytes, or a float bit
+    # pattern that is NaN or infinity (Erlang doesn't bind those to a float).
+    value =
       case {endian, name} do
-        {_, name} when name in ~w(enum uint8 uint8z byte uint16 uint32 uint64 uint16z uint32z uint64z)a ->
-          #   <<v::integer>> = v
-          # <<v::unit(8)-size(size)-big-integer-unsigned>> = v
-          # <<v::unit(8)-size(size)-little-integer-unsigned>> = v
+        {_, name} when name in @unsigned_types ->
           :binary.decode_unsigned(v, endian)
 
-        {:big, name} when name in ~w(sint8 sint16 sint32 sint64)a ->
-          <<v::unit(8)-size(^size)-big-integer-signed>> = v
-          v
+        {:big, name} when name in @signed_types ->
+          case v do
+            <<value::unit(8)-size(^size)-big-integer-signed>> -> value
+            _ -> :invalid
+          end
 
-        {:little, name} when name in ~w(sint8 sint16 sint32 sint64)a ->
-          <<v::unit(8)-size(^size)-little-integer-signed>> = v
-          v
+        {:little, name} when name in @signed_types ->
+          case v do
+            <<value::unit(8)-size(^size)-little-integer-signed>> -> value
+            _ -> :invalid
+          end
 
-        {:big, name} when name in ~w(float32 float64)a ->
-          <<v::unit(8)-size(^size)-big-float>> = v
-          v
+        {:big, name} when name in @float_types ->
+          case v do
+            <<value::unit(8)-size(^size)-big-float>> -> value
+            _ -> :invalid
+          end
 
-        {:little, name} when name in ~w(float32 float64)a ->
-          <<v::unit(8)-size(^size)-little-float>> = v
-          v
+        {:little, name} when name in @float_types ->
+          case v do
+            <<value::unit(8)-size(^size)-little-float>> -> value
+            _ -> :invalid
+          end
       end
 
-    case case_result do
+    case value do
       ^invalid -> :invalid
       value -> value
     end
-  rescue
-    _err in MatchError ->
-      :invalid
   end
 
   defp resolve_subfield(%Types.Subfield{} = sf, _values, _endian), do: {sf, nil}
@@ -1008,21 +1021,17 @@ defmodule ExtFit.Decode do
   defp apply_scale_offset(value, %Types.DevField{}), do: value
   defp apply_scale_offset(value, _params) when is_bitstring(value), do: value
 
-  defp apply_scale_offset(value, %{offset: offset, scale: scale}) when is_list(value) do
-    do_apply_scale_offset(value, offset, scale)
+  defp apply_scale_offset(values, %{offset: offset, scale: scale}) when is_list(values) do
+    Enum.map(values, &apply_scale_offset_to_value(&1, offset, scale))
   end
 
   defp apply_scale_offset(value, %{offset: offset, scale: scale}) do
-    value |> List.wrap() |> do_apply_scale_offset(offset, scale) |> hd()
+    apply_scale_offset_to_value(value, offset, scale)
   end
 
-  defp do_apply_scale_offset(values, offset, scale) do
-    for value <- values do
-      value = if(value && scale, do: 1.0 * value / scale, else: value)
-      value = if(value && offset, do: value - offset, else: value)
-
-      value
-    end
+  defp apply_scale_offset_to_value(value, offset, scale) do
+    value = if(value && scale, do: 1.0 * value / scale, else: value)
+    if(value && offset, do: value - offset, else: value)
   end
 
   @dev_field_names ~w(developer_data_index field_definition_number fit_base_type_id field_name units native_field_num)a

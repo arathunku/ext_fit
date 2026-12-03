@@ -10,6 +10,7 @@ defmodule ExtFit.DecodeBytesTest do
   alias ExtFit.Record.FitDefinition
   alias ExtFit.Record.FitHeader
   alias ExtFit.Types.DevFieldDefinition
+  alias ExtFit.Types.Field
   alias ExtFit.Types.FieldData
   alias ExtFit.Types.FieldDefinition
 
@@ -103,23 +104,57 @@ defmodule ExtFit.DecodeBytesTest do
     end
   end
 
+  describe "read_field_raw_value/3 on bytes that aren't a value" do
+    defp typed_field_def(type, size) do
+      %FieldDefinition{
+        num: 1,
+        size: size,
+        base_type: ExtFit.Types.base_type_by_name(type),
+        field: %Field{name: "field", num: 1}
+      }
+    end
+
+    test "NaN and infinity float bit patterns are nil, alone and in an array" do
+      patterns = %{
+        float32: {4, [0x7FC00000, 0x7F800000, 0xFF800000]},
+        float64: {8, [0x7FF8000000000000, 0x7FF0000000000000, 0xFFF0000000000000]}
+      }
+
+      for {type, {size, bit_patterns}} <- patterns, endian <- [:little, :big], pattern <- bit_patterns do
+        bin = if endian == :big, do: <<pattern::size(size * 8)-big>>, else: <<pattern::size(size * 8)-little>>
+
+        assert Decode.read_field_raw_value(bin, endian, typed_field_def(type, size)) == nil, "#{type} #{endian}"
+
+        assert Decode.read_field_raw_value(bin <> bin, endian, typed_field_def(type, size * 2)) == nil,
+               "#{type} #{endian} array"
+      end
+    end
+
+    test "a finite float keeps its value next to a NaN in an array" do
+      field_def = typed_field_def(:float32, 8)
+
+      assert Decode.read_field_raw_value(<<1.5::float-32-big, 0x7FC00000::32>>, :big, field_def) == [1.5, nil]
+    end
+
+    test "a signed or float value whose bytes don't fill its base type is nil" do
+      for endian <- [:little, :big] do
+        assert Decode.read_field_raw_value(<<1, 2, 3>>, endian, typed_field_def(:sint16, 3)) == nil
+        assert Decode.read_field_raw_value(<<1, 2, 3, 4, 5>>, endian, typed_field_def(:sint32, 5)) == nil
+        assert Decode.read_field_raw_value(<<1, 2, 3, 4, 5>>, endian, typed_field_def(:float32, 5)) == nil
+      end
+    end
+  end
+
   describe "sint8 bytes" do
     test "read as signed integers, alone and in an array, the invalid sentinel as nil" do
-      field_def = fn size ->
-        %FieldDefinition{
-          num: 1,
-          size: size,
-          base_type: ExtFit.Types.base_type_by_name(:sint8),
-          field: %ExtFit.Types.Field{name: "field", num: 1}
-        }
-      end
-
       for endian <- [:little, :big] do
-        assert Decode.read_field_raw_value(<<0xFB>>, endian, field_def.(1)) == -5
-        assert Decode.read_field_raw_value(<<0x80>>, endian, field_def.(1)) == -128
-        assert Decode.read_field_raw_value(<<0x7E>>, endian, field_def.(1)) == 126
-        assert Decode.read_field_raw_value(<<0x7F>>, endian, field_def.(1)) == nil
-        assert Decode.read_field_raw_value(<<0x80, 0x7E, 0x7F, 0xFF>>, endian, field_def.(4)) == [-128, 126, nil, -1]
+        assert Decode.read_field_raw_value(<<0xFB>>, endian, typed_field_def(:sint8, 1)) == -5
+        assert Decode.read_field_raw_value(<<0x80>>, endian, typed_field_def(:sint8, 1)) == -128
+        assert Decode.read_field_raw_value(<<0x7E>>, endian, typed_field_def(:sint8, 1)) == 126
+        assert Decode.read_field_raw_value(<<0x7F>>, endian, typed_field_def(:sint8, 1)) == nil
+
+        assert Decode.read_field_raw_value(<<0x80, 0x7E, 0x7F, 0xFF>>, endian, typed_field_def(:sint8, 4)) ==
+                 [-128, 126, nil, -1]
       end
     end
   end

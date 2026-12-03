@@ -30,6 +30,10 @@
 - `ExtFit.Decode.decode/2` is a further 14% faster and allocates 18% less on the same large multisport activity (a
   typical watch file gains little): a component is read as one integer instead of bit by bit. The decoded values do not
   change
+- `ExtFit.Decode.decode/2` is a further 6% faster on the same large multisport activity (13% on a file of avg-speed
+  components, 7% on one of compressed-speed headers), with 11-14% fewer reductions and 5% less allocation (a typical
+  watch file shows no measurable change): the per-definition field list and size are computed once per definition, and
+  the hot path does fewer lookups per field. The decoded values do not change
 
 ### Bug fixes
 
