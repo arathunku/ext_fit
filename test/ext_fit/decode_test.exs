@@ -10,6 +10,7 @@ defmodule ExtFit.DecodeTest do
   alias ExtFit.Record.FitData
   alias ExtFit.Record.FitDefinition
   alias ExtFit.Record.FitHeader
+  alias ExtFit.Types
 
   doctest Decode
 
@@ -90,6 +91,35 @@ defmodule ExtFit.DecodeTest do
     session = Enum.find(data_records, &(Record.name(&1) == :session && &1.__struct__ == FitData))
     avg_speed = Enum.find(session.fields, &(Field.name(&1) == :avg_speed))
     assert avg_speed.value == 5.86
+  end
+
+  test "an all-null string field decodes as invalid - avg-speed.fit" do
+    descriptors =
+      "avg-speed.fit"
+      |> read_file()
+      |> Decode.decode!()
+      |> Record.records_by_message(:device_info)
+      |> Enum.flat_map(&Record.fields_by_name(&1, :descriptor))
+      |> Enum.reject(&(&1.value == "ELEMNT 297E"))
+
+    assert Enum.map(descriptors, &{&1.raw_value, &1.value}) == List.duplicate({nil, nil}, 13)
+  end
+
+  test "an all-null field_description units leaves the developer field without units" do
+    records = "20170518-191602-1740899583.fit" |> read_file() |> Decode.decode!()
+
+    [description] =
+      records
+      |> Record.records_by_message(:field_description)
+      |> Enum.filter(&match?([%{value: "Drag Factor"}], Record.fields_by_name(&1, :field_name)))
+
+    assert [%{raw_value: nil, value: nil}] = Record.fields_by_name(description, :units)
+
+    [drag_factor | _] =
+      for %FitData{} = record <- records, field <- Record.fields_by_name(record, "Drag Factor"), do: field
+
+    assert %Types.DevField{name: "Drag Factor", units: nil} = drag_factor.field
+    assert drag_factor.units == nil
   end
 
   test "compressed fields compressed-speed-distance.fit" do

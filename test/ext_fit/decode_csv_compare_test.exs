@@ -349,11 +349,10 @@ defmodule ExtFit.DecodeCsvCompareTest do
     data
   end
 
-  # FitCSVTool quirk Q3: an all-null string field is left out of the CSV row, ext_fit keeps it (as `[]`
-  # until bug 2, the decoder returning `[]` instead of `nil` for an empty string, is fixed).
+  # FitCSVTool quirk Q3: an all-null string field is left out of the CSV row, ext_fit keeps it as `nil`.
   defp field_data_values(%{fields: fields}) do
     fields
-    |> Enum.reject(&(match?(%{field_def: %{base_type: %{name: :string}}}, &1) and &1.value in [nil, []]))
+    |> Enum.reject(&(match?(%{field_def: %{base_type: %{name: :string}}}, &1) and is_nil(&1.value)))
     |> Enum.map(&{Field.name(&1), &1.value})
   end
 

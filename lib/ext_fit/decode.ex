@@ -425,7 +425,7 @@ defmodule ExtFit.Decode do
 
         cmp_bin =
           cond do
-            raw_value == :invalid || raw_value == [] -> <<>>
+            raw_value == :invalid -> <<>>
             def_mesg.endian == :big -> bin |> :binary.decode_unsigned(:big) |> :binary.encode_unsigned(:little)
             true -> bin
           end
@@ -563,7 +563,10 @@ defmodule ExtFit.Decode do
   end
 
   defp read_value(bin, _endian, %{base_type: %{name: :string}}) do
-    consume_string_until_null_or_end(bin)
+    case consume_string_until_null_or_end(bin) do
+      [] -> :invalid
+      string -> string
+    end
   end
 
   defp read_value(bin, endian, %{field: field, base_type: %{size: size, name: name, invalid: invalid}}) do

@@ -115,7 +115,8 @@ defmodule ExtFit.Types.DevField do
   A developer-defined field: `:name`, `:num`, `:units`, `:native_field_num`,
   `:dev_data_index` and its `:type` (an `ExtFit.Types.BaseType`). `:name` is the
   string from the file's `field_description` message. `:name`, `:num`, `:units` and
-  `:native_field_num` are `nil` when the file omits them; `:type` falls back to `:byte`.
+  `:native_field_num` are `nil` when the file omits them (or leaves a string empty); `:type`
+  falls back to `:byte`.
   """
   defstruct dev_data_index: nil, name: nil, type: nil, num: nil, units: nil, native_field_num: nil
 
@@ -225,7 +226,7 @@ defmodule ExtFit.Types.FieldData do
       `DateTime` for `hr` event timestamps). `nil` for invalid or unknown fields.
     * `:raw_value` - the stored value; `nil` if invalid or unknown (bytes are not
       read). Arrays drop invalid elements, accumulated components hold the
-      accumulated value, strings are decoded (an empty string decodes to `[]`).
+      accumulated value, strings are decoded (an empty or all-null string is invalid).
       For the compressed-header timestamp it is the 5-bit time offset.
     * `:field` - `ExtFit.Types.Field`, `ExtFit.Types.Subfield` (once resolved),
       `ExtFit.Types.DevField`, or `nil` if unknown.

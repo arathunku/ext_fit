@@ -19,6 +19,8 @@
   short and every later record's `__chunk__.offset` pointed one byte early per developer-data definition before it
 - Subfields keep the FIT profile order, so when two subfields match the first one in the profile wins, as in the
   FIT SDK; before, the generated profile listed every field's subfields in reverse
+- An empty or all-null string field decodes as invalid (`raw_value` and `value` are `nil`), as in the FIT SDK;
+  before, both were `[]`
 
 ### Backwards incompatible changes
 
@@ -32,6 +34,8 @@
   such a target (was `repeat_*`) and `repeat_*` for a swim stroke target (was `target_stroke_type`).
   `session.total_cycles` with sub sport `strength_training` or `station` is `total_reps` (was `total_strides`,
   `total_strokes` or `total_pushes` for their sports). `Field.subfields` lists subfields in profile order
+- An empty string field's `raw_value` and `value` are `nil` (was `[]`), and so are a developer field's `name` and
+  `units` when its `field_description` leaves them empty
 - `ExtFit.Processor.record/0` type renamed to `fit_record/0` (`record/0` shadowed the built-in type)
 
 ## 0.1.0 (2024-03-29)
