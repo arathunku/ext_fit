@@ -607,7 +607,7 @@ defmodule ExtFit.Decode do
       end
     end)
     |> case do
-      {[], _} -> nil
+      {[], _} -> :invalid
       {values, _} -> Enum.reverse(values)
     end
   end

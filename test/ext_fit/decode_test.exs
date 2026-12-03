@@ -182,6 +182,24 @@ defmodule ExtFit.DecodeTest do
            ]
   end
 
+  test "an all-invalid compressed_speed_distance expands no component values - null_compressed_speed_dist.fit" do
+    [record | _] =
+      "null_compressed_speed_dist.fit"
+      |> read_file()
+      |> Decode.decode!()
+      |> Record.records_by_message(:record)
+
+    assert [%{raw_value: nil, value: nil}] = Record.fields_by_name(record, :compressed_speed_distance)
+
+    values = for field <- record.fields, field.value != nil, do: {Field.name(field), field.value}
+
+    assert Enum.filter(values, &(elem(&1, 0) in ~w(speed distance enhanced_speed)a)) == [
+             {:distance, 2.19},
+             {:speed, 2.57},
+             {:enhanced_speed, 2.57}
+           ]
+  end
+
   test "ensure compressed values are shifted and scaled - event_timestamp.fit" do
     filename = "event_timestamp.fit"
     file = read_file(filename)

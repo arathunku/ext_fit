@@ -21,6 +21,8 @@
   FIT SDK; before, the generated profile listed every field's subfields in reverse
 - An empty or all-null string field decodes as invalid (`raw_value` and `value` are `nil`), as in the FIT SDK;
   before, both were `[]`
+- A component source field whose array value is entirely invalid no longer expands into component values, as in
+  the FIT SDK; before, an all-`0xFF` `compressed_speed_distance` added speed 40.95 and distance 255.94 to the record
 
 ### Backwards incompatible changes
 

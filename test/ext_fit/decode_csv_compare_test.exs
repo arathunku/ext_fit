@@ -43,13 +43,7 @@ defmodule ExtFit.DecodeCsvCompareTest do
     %{file: "compressed-speed-distance.fit", message: "record", field: "distance", bug: 1},
     # Bug 5: record.enhanced_speed, the nested component of compressed_speed_distance -> speed is
     # read from the parent field's bits instead of the speed value.
-    %{file: "compressed-speed-distance.fit", message: "record", field: "enhanced_speed", bug: 5},
-    # Bug 8: an all-invalid array source (compressed_speed_distance FF FF FF) still expands its
-    # components, adding speed 40.95 and distance 255.94 next to the real values; enhanced_speed
-    # also gets 655.35 because the nested component re-reads the parent field (bug 5).
-    %{file: "null_compressed_speed_dist.fit", message: "record", field: "speed", bug: 8},
-    %{file: "null_compressed_speed_dist.fit", message: "record", field: "distance", bug: 8},
-    %{file: "null_compressed_speed_dist.fit", message: "record", field: "enhanced_speed", bug: 8}
+    %{file: "compressed-speed-distance.fit", message: "record", field: "enhanced_speed", bug: 5}
   ]
 
   @compared_files
@@ -250,7 +244,7 @@ defmodule ExtFit.DecodeCsvCompareTest do
         value
         |> String.trim_trailing("||")
         |> String.split("|")
-        |> drop_invalid_expansion(Map.get(invalid_expansions, name))
+        |> drop_invalid_expansion(Map.get(invalid_expansions, name), decoded_count(record_values, name))
 
       values = if name in float32_fields, do: Enum.map(values, &as_float32/1), else: values
 
@@ -269,6 +263,9 @@ defmodule ExtFit.DecodeCsvCompareTest do
   # invalid sources. Java doesn't expand further from those values, so only direct components of
   # an invalid field read from the file are affected. The last CSV value is dropped only when it
   # is the component's all-ones bits, scaled and offset like the target, so a real value stays.
+  # An accumulated component is the exception: Java adds the all-ones bits to its accumulator,
+  # which the field's own value seeds (null_compressed_speed_dist.fit distance 41.21 -> 511.94),
+  # so its last value is dropped whatever it is, but only when the CSV has more values than ext_fit.
   defp invalid_source_expansions(%FitData{fields: fields}) do
     for %{value: nil, field_def: %FieldDefinition{field: %{components: components}}} <- fields,
         component <- components,
@@ -278,13 +275,27 @@ defmodule ExtFit.DecodeCsvCompareTest do
 
   defp invalid_source_expansions(_definition), do: %{}
 
+  defp invalid_expansion(%{is_accumulated: true}), do: :accumulated
+
   defp invalid_expansion(%{bits: bits, scale: scale, offset: offset}),
     do: normalize_value((2 ** bits - 1) / (scale || 1) - (offset || 0))
 
-  defp drop_invalid_expansion(values, nil), do: values
+  defp drop_invalid_expansion(values, nil, _decoded_count), do: values
 
-  defp drop_invalid_expansion(values, expansion) do
+  defp drop_invalid_expansion(values, :accumulated, decoded_count) do
+    if length(values) > decoded_count, do: Enum.drop(values, -1), else: values
+  end
+
+  defp drop_invalid_expansion(values, expansion, _decoded_count) do
     if normalize_value(List.last(values)) == expansion, do: Enum.drop(values, -1), else: values
+  end
+
+  defp decoded_count(record_values, name) do
+    case List.keyfind(record_values, name, 0) do
+      nil -> 0
+      {_name, values} when is_list(values) -> length(values)
+      {_name, _value} -> 1
+    end
   end
 
   defp base_type_fields(record, base_type) do
