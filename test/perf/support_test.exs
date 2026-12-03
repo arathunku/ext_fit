@@ -5,6 +5,7 @@ defmodule ExtFit.Perf.SupportTest do
 
   alias ExtFit.Perf.Support
   alias ExtFit.Record.FitData
+  alias ExtFit.Record.FitDefinition
   alias ExtFit.Types.FieldData
 
   describe "first_difference/2" do
@@ -296,6 +297,202 @@ defmodule ExtFit.Perf.SupportTest do
 
       assert {1, :speed, :missing, ^field} = Support.field_difference(record([field]), record([field, field]))
       assert {1, :speed, ^field, :missing} = Support.field_difference(record([field, field]), record([field]))
+    end
+  end
+
+  describe "differences/2" do
+    defp field(name, raw, value), do: %FieldData{field: %{name: name}, raw_value: raw, value: value}
+
+    defp message(fields, name \\ :record, num \\ 20) do
+      %FitData{def_mesg: %{mesg_type: %{name: name}, global_mesg_num: num}, fields: fields}
+    end
+
+    test "is empty for equal results" do
+      assert Support.differences({:ok, [message([field(:speed, 1, 1.0)])]}, {:ok, [message([field(:speed, 1, 1.0)])]}) ==
+               []
+    end
+
+    test "lists each differing field by position as {name, raw_value, value, units, value_label}, labelled message.field" do
+      same = field(:cadence, 5, 5)
+      old = {:ok, [message([same]), message([same, field(:speed, 10, 1.0), field(:power, 2, 2)])]}
+      new = {:ok, [message([same]), message([same, field(:speed, 10, 1), field(:power, 3, 2)])]}
+
+      assert [
+               {1, "record.speed", {:speed, 10, 1.0, nil, nil}, {:speed, 10, 1, nil, nil}},
+               {1, "record.power", {:power, 2, 2, nil, nil}, {:power, 3, 2, nil, nil}}
+             ] === Support.differences(old, new)
+    end
+
+    test "lists a field that differs only in its units or value label" do
+      speed = field(:speed, 1, 1)
+      old = {:ok, [message([%{speed | units: "m"}, %{speed | value_label: "a"}])]}
+      new = {:ok, [message([%{speed | units: "km"}, %{speed | value_label: "b"}])]}
+
+      assert [
+               {0, "record.speed", {:speed, 1, 1, "m", nil}, {:speed, 1, 1, "km", nil}},
+               {0, "record.speed", {:speed, 1, 1, nil, "a"}, {:speed, 1, 1, nil, "b"}}
+             ] === Support.differences(old, new)
+    end
+
+    test "names a field without a profile definition by its number" do
+      unknown = %FieldData{field_def: %ExtFit.Types.FieldDefinition{num: 7}, raw_value: 1, value: 1}
+
+      assert [{0, "record.unknown_7", {"unknown_7", 1, 1, nil, nil}, {"unknown_7", 2, 1, nil, nil}}] =
+               Support.differences({:ok, [message([unknown])]}, {:ok, [message([%{unknown | raw_value: 2}])]})
+    end
+
+    test "labels records of an unknown message with its number" do
+      old = %FitData{def_mesg: %{mesg_type: nil, global_mesg_num: 99}, fields: [field(:a, 1, 1)]}
+      new = %{old | fields: [field(:a, 2, 2)]}
+
+      assert [{0, "unknown_99.a", _old, _new}] = Support.differences({:ok, [old]}, {:ok, [new]})
+    end
+
+    test "reports a field one side lacks as :missing" do
+      speed = field(:speed, 1, 1)
+
+      assert [{0, "record.speed", :missing, {:speed, 1, 1, nil, nil}}] =
+               Support.differences({:ok, [message([speed])]}, {:ok, [message([speed, speed])]})
+
+      assert [{0, "record.speed", {:speed, 1, 1, nil, nil}, :missing}] =
+               Support.differences({:ok, [message([speed, speed])]}, {:ok, [message([speed])]})
+    end
+
+    test "reports a record count difference and still compares the shared records" do
+      assert [{nil, "(record count)", 2, 1}, {0, "record.a", {:a, 1, 1, nil, nil}, {:a, 2, 2, nil, nil}}] =
+               Support.differences(
+                 {:ok, [message([field(:a, 1, 1)]), message([])]},
+                 {:ok, [message([field(:a, 2, 2)])]}
+               )
+    end
+
+    test "reports the record keys outside the fields that differ, including __chunk__" do
+      old = {:ok, [%{message([]) | __chunk__: :a, local_mesg_num: 1}]}
+      new = {:ok, [%{message([]) | __chunk__: :b, local_mesg_num: 1}]}
+
+      assert [{0, "(__chunk__)", :a, :b}] = Support.differences(old, new)
+    end
+
+    test "reports a changed definition message number" do
+      old = {:ok, [message([])]}
+      new = {:ok, [message([], :record, 21)]}
+
+      assert [{0, "(def_mesg.global_mesg_num)", 20, 21}] = Support.differences(old, new)
+    end
+
+    test "reports a changed struct type" do
+      old = {:ok, [%FitData{}]}
+      new = {:ok, [%FitDefinition{}]}
+
+      assert Support.differences(old, new) == [{0, "(__struct__)", FitData, FitDefinition}]
+    end
+
+    test "reports a definition message that differs beyond its number as one line" do
+      old = {:ok, [message([])]}
+      new = {:ok, [%{message([]) | def_mesg: %{mesg_type: %{name: :lap}, global_mesg_num: 20}}]}
+
+      assert [{0, "(def_mesg)", %{mesg_type: %{name: :record}}, %{mesg_type: %{name: :lap}}}] =
+               Support.differences(old, new)
+    end
+
+    test "lists a field that differs only outside name, raw value, value, units and label" do
+      old = message([%{field(:speed, 1, 1) | parent_field: :a}])
+      new = message([%{field(:speed, 1, 1) | parent_field: :b}])
+
+      assert [{0, "record.speed (other keys)", %{parent_field: :a}, %{parent_field: :b}}] =
+               Support.differences({:ok, [old]}, {:ok, [new]})
+    end
+
+    test "reports a definition message only one side has as a whole" do
+      old = message([])
+      new = %FitDefinition{}
+
+      assert {0, "(def_mesg)", old.def_mesg, nil} in Support.differences({:ok, [old]}, {:ok, [new]})
+    end
+
+    test "reports records that are not maps as a whole" do
+      assert [{1, "(record)", :a, :b}] = Support.differences({:ok, [:x, :a]}, {:ok, [:x, :b]})
+    end
+
+    test "reports a changed status, error message or undecoded rest, together with record differences" do
+      old = {:ok, [message([field(:a, 1, 1)])]}
+      new = {:error, "bad", [message([field(:a, 2, 2)])], <<1>>}
+
+      assert [{nil, "(result)", :ok, {:error, "bad", <<1>>}}, {0, "record.a", _old, _new}] =
+               Support.differences(old, new)
+    end
+
+    test "reports a raise or an unknown result shape as one difference" do
+      raised = {:raised, MatchError, "x"}
+
+      assert [{nil, "(result)", ^raised, {:ok, []}}] = Support.differences(raised, {:ok, []})
+      assert [{nil, "(result)", :a, :b}] = Support.differences(:a, :b)
+    end
+  end
+
+  describe "summary/1" do
+    test "counts differences per label, most frequent first, then by label" do
+      differences = [{0, "record.b", 1, 2}, {1, "record.a", 1, 2}, {1, "record.b", 1, 2}, {2, "lap.z", 1, 2}]
+
+      assert Support.summary(differences) == [{"record.b", 2}, {"lap.z", 1}, {"record.a", 1}]
+    end
+
+    test "is empty without differences" do
+      assert Support.summary([]) == []
+    end
+  end
+
+  describe "format_difference/2" do
+    test "joins file, record index, label and old -> new" do
+      assert Support.format_difference("Activity.default", {3, "record.speed", {:speed, 1, 1.0}, {:speed, 1, 1}}) ==
+               "Activity.default  3  record.speed  {:speed, 1, 1.0} -> {:speed, 1, 1}"
+    end
+
+    test "prints - for a difference outside the records" do
+      assert Support.format_difference("a.default", {nil, "(record count)", 2, 1}) ==
+               "a.default  -  (record count)  2 -> 1"
+    end
+
+    test "bounds long values" do
+      line = Support.format_difference("a.default", {0, "record.a", Enum.to_list(1..1000), :x})
+
+      assert line =~ "..."
+      assert String.length(line) < 400
+    end
+
+    test "bounds deeply nested values" do
+      nested = Enum.reduce(1..30, :leaf, fn _, acc -> %{a: acc, b: String.duplicate("x", 40)} end)
+      line = Support.format_difference("a.default", {0, "(field_defs)", nested, :x})
+
+      assert String.length(line) < 800
+    end
+  end
+
+  describe "read_snapshot!/1" do
+    @tag :tmp_dir
+    test "reads back a recorded term", %{tmp_dir: dir} do
+      file = Path.join(dir, "a.etf")
+      File.write!(file, :erlang.term_to_binary({:ok, [1.0]}, [:compressed]))
+
+      assert Support.read_snapshot!(file) === {:ok, [1.0]}
+    end
+
+    @tag :tmp_dir
+    test "raises naming the file when it is missing", %{tmp_dir: dir} do
+      file = Path.join(dir, "absent.etf")
+
+      assert_raise File.Error, ~r/absent\.etf/, fn -> Support.read_snapshot!(file) end
+    end
+  end
+
+  describe "show/1" do
+    test "summarises decode results by their record count" do
+      assert Support.show({:ok, [1, 2]}) == "{:ok, 2 records}"
+      assert Support.show({:error, "bad", [1], <<1>>}) == "{:error, \"bad\", 1 records, <<1>>}"
+    end
+
+    test "bounds any other term" do
+      assert Support.show(Enum.to_list(1..1000)) =~ "..."
     end
   end
 end

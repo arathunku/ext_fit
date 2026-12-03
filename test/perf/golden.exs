@@ -12,20 +12,35 @@ defmodule ExtFit.Perf.Golden do
   A decode that raises is recorded as `{:raised, exception module, message}`. `check` decodes again,
   compares with `===` and exits non-zero on any mismatch or missing snapshot. `DIR` defaults to
   `tmp/golden`. `GLOB` matches at any depth, for example `--only 'invalid/*'`.
+
+      mix run test/perf/golden.exs -- diff OLD_DIR [NEW_DIR] [--only GLOB] [--group]
+
+  `diff` lists every difference between the snapshots in `OLD_DIR` and the snapshots in `NEW_DIR`, or
+  the fixtures decoded now, one line per difference (`file.set  record_index  message.field  old -> new`,
+  see `ExtFit.Perf.Support.differences/2`), then per file a count grouped by label, and a total. `--group`
+  prints only the counts. It exits 0 whatever the differences, and non-zero on an unreadable or missing snapshot.
   """
 
   alias ExtFit.Perf.Support
 
   @default_dir "tmp/golden"
-  @usage "usage: mix run test/perf/golden.exs -- record|check [DIR] [--only GLOB]"
+  @usage "usage: mix run test/perf/golden.exs -- record|check [DIR] [--only GLOB] | diff OLD_DIR [NEW_DIR] [--only GLOB] [--group]"
 
   def main(argv) do
-    {opts, positional} = Support.parse_args(argv, only: :string)
+    {opts, positional} = Support.parse_args(argv, only: :string, group: :boolean)
 
     case positional do
-      ["record" | dir] -> record(dir(dir), Support.fixtures(opts[:only] || "*"))
-      ["check" | dir] -> check(dir(dir), Support.fixtures(opts[:only] || "*"))
-      _other -> raise ArgumentError, @usage
+      ["record" | dir] ->
+        record(dir(dir), Support.fixtures(opts[:only] || "*"))
+
+      ["check" | dir] ->
+        check(dir(dir), Support.fixtures(opts[:only] || "*"))
+
+      ["diff", old_dir | new_dir] when length(new_dir) <= 1 ->
+        diff(old_dir, List.first(new_dir), Support.fixtures(opts[:only] || "*"), opts[:group])
+
+      _other ->
+        raise ArgumentError, @usage
     end
   end
 
@@ -47,7 +62,7 @@ defmodule ExtFit.Perf.Golden do
   defp check(dir, fixtures) do
     results =
       for path <- fixtures, {set, opts} <- Support.option_sets() do
-        label = "#{Support.name(path)}.#{set}"
+        label = label(path, set)
         snapshot = snapshot_path(dir, path, set)
 
         result = Support.check_snapshot(snapshot, path, opts)
@@ -83,19 +98,39 @@ defmodule ExtFit.Perf.Golden do
   end
 
   defp show_pair(old, new) do
-    IO.puts("  old: #{show(old)}")
-    IO.puts("  new: #{show(new)}")
+    IO.puts("  old: #{Support.show(old)}")
+    IO.puts("  new: #{Support.show(new)}")
   end
 
-  defp show({:ok, records}) when is_list(records), do: "{:ok, #{length(records)} records}"
+  defp diff(old_dir, new_dir, fixtures, group_only?) do
+    counts =
+      for path <- fixtures, {set, opts} <- Support.option_sets() do
+        label = label(path, set)
+        old = Support.read_snapshot!(snapshot_path(old_dir, path, set))
 
-  defp show({:error, message, records, rest}) when is_list(records) do
-    "{:error, #{inspect(message)}, #{length(records)} records, #{inspect(rest, limit: 20)}}"
+        new =
+          if new_dir, do: Support.read_snapshot!(snapshot_path(new_dir, path, set)), else: decode(path, opts)
+
+        differences = Support.differences(old, new)
+        report_differences(label, differences, group_only?)
+        length(differences)
+      end
+
+    IO.puts("#{Enum.sum(counts)} differences in #{Enum.count(counts, &(&1 > 0))} of #{length(counts)} snapshots")
   end
 
-  defp show(term), do: inspect(term, limit: 50, printable_limit: 300)
+  defp report_differences(_label, [], _group_only?), do: :ok
+
+  defp report_differences(label, differences, group_only?) do
+    if !group_only?, do: Enum.each(differences, &IO.puts(Support.format_difference(label, &1)))
+
+    IO.puts("#{label}: #{length(differences)} differences")
+    Enum.each(Support.summary(differences), fn {group, count} -> IO.puts("  #{count}  #{group}") end)
+  end
 
   defp decode(path, opts), do: path |> File.read!() |> Support.decode(opts)
+
+  defp label(path, set), do: "#{Support.name(path)}.#{set}"
 
   defp snapshot_path(dir, path, set), do: Path.join(dir, "#{Support.name(path)}.#{set}.etf")
 end

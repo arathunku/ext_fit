@@ -3,6 +3,7 @@ defmodule ExtFit.Perf.Support do
   Helpers shared by `golden.exs` and `bench.exs`. Not part of the package.
   """
 
+  alias ExtFit.Field
   alias ExtFit.Record.FitData
   alias ExtFit.Types.FieldData
 
@@ -75,7 +76,7 @@ defmodule ExtFit.Perf.Support do
   """
   def check_snapshot(snapshot_path, fixture_path, opts) do
     if File.exists?(snapshot_path) do
-      expected = snapshot_path |> File.read!() |> :erlang.binary_to_term()
+      expected = read_snapshot!(snapshot_path)
 
       case first_difference(expected, fixture_path |> File.read!() |> decode(opts)) do
         nil -> :ok
@@ -154,7 +155,7 @@ defmodule ExtFit.Perf.Support do
   For two `ExtFit.Record.FitData` records, locates the first differing `ExtFit.Types.FieldData`:
   `{index, field_name, old_changes, new_changes}` where the changes are as in `changes/2`
   (`:missing` when one record has fewer fields) and `field_name` is the name of the field
-  definition, `nil` when it has none. `nil` when the fields are equal or the records are not
+  definition, `unknown_N` for an unknown field, `nil` when it has no definition at all. `nil` when the fields are equal or the records are not
   both `FitData`; `changes/2` reports their other differences.
   """
   def field_difference(%FitData{fields: old}, %FitData{fields: new}), do: field_difference(old, new, 0)
@@ -173,8 +174,143 @@ defmodule ExtFit.Perf.Support do
     end
   end
 
-  defp field_name(%FieldData{field: %{name: name}}), do: name
+  defp field_name(%FieldData{field: nil, field_def: nil}), do: nil
+  defp field_name(%FieldData{} = field), do: Field.name(field)
   defp field_name(_other), do: nil
+
+  @doc """
+  Every difference between two `ExtFit.Decode.decode/2` results, as `{record_index, label, old, new}`
+  (`record_index` is `nil` outside the records).
+
+  Records are compared by position. For `ExtFit.Record.FitData` records, fields are compared by
+  position as `{field name, raw_value, value, units, value_label}` and labelled `message.field`
+  (`unknown_N` for an unknown message or field); `:missing` stands for a field one side lacks.
+  A field equal in those but not otherwise (`field_def`, `parent_field`) is labelled
+  `message.field (other keys)` and shows only its differing keys. The other keys of a record that
+  differ, including the hidden `__chunk__`, are labelled `(key)` (a changed definition message is
+  `(def_mesg.global_mesg_num)` when its number differs, else `(def_mesg)`), and a record that is
+  not a map `(record)`.
+  A differing record count is `(record count)`, a differing status, error message, undecoded rest,
+  raise or unknown result shape `(result)`. Records past the shorter side are not itemised.
+  """
+  def differences(old, new) do
+    case first_difference(old, new) do
+      nil -> []
+      {:meta, old, new} -> [{nil, "(result)", old, new}]
+      _record -> result_differences(old, new)
+    end
+  end
+
+  defp result_differences(old, new) do
+    {old_meta, old_records} = split(old)
+    {new_meta, new_records} = split(new)
+
+    meta = if old_meta === new_meta, do: [], else: [{nil, "(result)", old_meta, new_meta}]
+
+    count =
+      if length(old_records) == length(new_records),
+        do: [],
+        else: [{nil, "(record count)", length(old_records), length(new_records)}]
+
+    shared =
+      old_records
+      |> Enum.zip(new_records)
+      |> Enum.with_index()
+      |> Enum.flat_map(fn {{old_record, new_record}, index} -> record_differences(index, old_record, new_record) end)
+
+    meta ++ count ++ shared
+  end
+
+  defp record_differences(_index, old, new) when old === new, do: []
+
+  defp record_differences(index, %FitData{fields: old_fields} = old, %FitData{fields: new_fields} = new) do
+    field_differences(index, message_name(old), old_fields, new_fields) ++
+      key_differences(index, %{old | fields: nil}, %{new | fields: nil})
+  end
+
+  defp record_differences(index, old, new), do: key_differences(index, old, new)
+
+  defp key_differences(index, old, new) when is_map(old) and is_map(new) do
+    {old_changes, new_changes} = changes(old, new)
+
+    old_changes
+    |> Map.merge(new_changes)
+    |> Map.keys()
+    |> Enum.sort()
+    |> Enum.map(fn key -> key_difference(index, key, Map.get(old, key), Map.get(new, key)) end)
+  end
+
+  defp key_differences(index, old, new), do: [{index, "(record)", old, new}]
+
+  defp key_difference(index, :def_mesg, %{global_mesg_num: old_num}, %{global_mesg_num: new_num})
+       when old_num !== new_num, do: {index, "(def_mesg.global_mesg_num)", old_num, new_num}
+
+  defp key_difference(index, key, old, new), do: {index, "(#{key})", old, new}
+
+  defp field_differences(index, message, old, new) do
+    size = max(length(old), length(new))
+
+    old
+    |> pad(size)
+    |> Enum.zip(pad(new, size))
+    |> Enum.flat_map(fn {old_field, new_field} ->
+      old_summary = field_summary(old_field)
+      new_summary = field_summary(new_field)
+      name = field_name(old_field) || field_name(new_field)
+
+      label = "#{message}.#{name}"
+
+      cond do
+        old_summary !== new_summary ->
+          [{index, label, old_summary, new_summary}]
+
+        old_field !== new_field ->
+          {old_changes, new_changes} = changes(old_field, new_field)
+          [{index, label <> " (other keys)", old_changes, new_changes}]
+
+        true ->
+          []
+      end
+    end)
+  end
+
+  defp pad(list, size), do: list ++ List.duplicate(:missing, size - length(list))
+
+  defp field_summary(%FieldData{} = field) do
+    {field_name(field), field.raw_value, field.value, field.units, field.value_label}
+  end
+
+  defp field_summary(other), do: other
+
+  defp message_name(%FitData{def_mesg: %{mesg_type: %{name: name}}}), do: name
+  defp message_name(%FitData{def_mesg: %{global_mesg_num: number}}), do: "unknown_#{number}"
+
+  @doc "Counts `differences/2` entries per label as `{label, count}`, most frequent first, then by label."
+  def summary(differences) do
+    differences
+    |> Enum.frequencies_by(&elem(&1, 1))
+    |> Enum.sort_by(fn {label, count} -> {-count, label} end)
+  end
+
+  @doc "One report line for a `differences/2` entry of `file`: `file  index  label  old -> new`, `-` outside the records."
+  def format_difference(file, {index, label, old, new}) do
+    "#{file}  #{index || "-"}  #{label}  #{show(old)} -> #{show(new)}"
+  end
+
+  @doc "Bounded `inspect`; a decode result is shown as its status and record count."
+  def show({:ok, records}) when is_list(records), do: "{:ok, #{length(records)} records}"
+
+  def show({:error, message, records, rest}) when is_list(records) do
+    "{:error, #{inspect(message)}, #{length(records)} records, #{inspect(rest, limit: 20)}}"
+  end
+
+  def show(term) do
+    text = inspect(term, limit: 50, printable_limit: 300)
+    if String.length(text) > 300, do: String.slice(text, 0, 300) <> "...", else: text
+  end
+
+  @doc "Reads the term recorded in the snapshot file `path`, raises `File.Error` naming it when unreadable."
+  def read_snapshot!(path), do: path |> File.read!() |> :erlang.binary_to_term()
 
   defp record_difference([], [], _index), do: nil
   defp record_difference([], [new | _], index), do: {index, :missing, new}

@@ -96,3 +96,8 @@ output identical and to measure the speedup. Run them from the repository root w
    `bench` prints the median and minimum time per fixture and the sum of medians. With `--compare` it
    also prints old and new medians and the speedup (old over new). Run `--save` and `--compare` with the
    same `MIX_ENV`, as timings differ between environments.
+
+   To see which decoded values a change altered, `mix run test/perf/golden.exs -- diff tmp/golden` lists
+   each differing field (compared by position) as `file.set  record_index  message.field  old -> new`,
+   plus differences in the records themselves, with a count per file and label (`--group` prints only
+   the counts). A second directory compares two recordings instead of decoding now.
