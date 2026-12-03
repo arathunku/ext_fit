@@ -43,6 +43,32 @@ defmodule ExtFit.EncodeSyntheticTest do
     end
   end
 
+  describe "sint8 fields" do
+    # The profile's invalid value of sint8 is 0x7F, so 127 reads as nil. Each endian has its own signed clause in
+    # `Decode.read_single_value/5`, so both run.
+    for endian <- [:little, :big] do
+      test "decode as signed integers, alone and in an array, in #{endian} endian", %{header: header, base: base} do
+        definition = definition(base, 0, unquote(endian), [{3, :sint8, 1}, {5, :sint8, 3}])
+
+        rows = [
+          [-5, [-128, 126, nil]],
+          [nil, [-1, nil, nil]],
+          [-128, [0, 1, -2]],
+          [126, nil]
+        ]
+
+        {encoded, decoded} = roundtrip([header, definition | Enum.map(rows, &data(definition, &1))])
+
+        assert raw_values(decoded) == rows
+
+        assert [%FitData{fields: [%FieldData{bytes: <<0xFB>>}, %FieldData{bytes: <<0x80, 0x7E, 0x7F>>}]} | _] =
+                 data_records(decoded)
+
+        assert :binary.part(encoded, byte_size(encoded) - 6, 4) == <<0x7E, 0x7F, 0x7F, 0x7F>>
+      end
+    end
+  end
+
   describe "strings" do
     test "a string that fills its field has no NUL", %{header: header, base: base} do
       definition = definition(base, 0, :little, [{8, :string, 4}])

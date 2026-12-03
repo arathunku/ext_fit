@@ -23,6 +23,8 @@
 
 ### Bug fixes
 
+- A `sint8` value decodes as a signed integer (-128 to 127), as `sint16`, `sint32` and `sint64` do: before, `0xFB`
+  decoded as 251 instead of -5 (for example a negative `temperature`)
 - A developer field definition with no `field_description` (an undeclared developer data index or field number) no
   longer raises: it decodes as an unknown field whose bytes are kept, and a `developer_data_id` or `field_description`
   without a developer data index is skipped, as in the FIT SDK

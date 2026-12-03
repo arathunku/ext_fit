@@ -850,17 +850,17 @@ defmodule ExtFit.Decode do
   defp read_single_value(v, invalid, endian, name, size) do
     case_result =
       case {endian, name} do
-        {_, name} when name in ~w(enum sint8 uint8 uint8z byte uint16 uint32 uint64 uint16z uint32z uint64z)a ->
+        {_, name} when name in ~w(enum uint8 uint8z byte uint16 uint32 uint64 uint16z uint32z uint64z)a ->
           #   <<v::integer>> = v
           # <<v::unit(8)-size(size)-big-integer-unsigned>> = v
           # <<v::unit(8)-size(size)-little-integer-unsigned>> = v
           :binary.decode_unsigned(v, endian)
 
-        {:big, name} when name in ~w(sint16 sint32 sint64)a ->
+        {:big, name} when name in ~w(sint8 sint16 sint32 sint64)a ->
           <<v::unit(8)-size(^size)-big-integer-signed>> = v
           v
 
-        {:little, name} when name in ~w(sint16 sint32 sint64)a ->
+        {:little, name} when name in ~w(sint8 sint16 sint32 sint64)a ->
           <<v::unit(8)-size(^size)-little-integer-signed>> = v
           v
 

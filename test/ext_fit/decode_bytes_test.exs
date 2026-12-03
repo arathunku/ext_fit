@@ -103,6 +103,45 @@ defmodule ExtFit.DecodeBytesTest do
     end
   end
 
+  describe "sint8 bytes" do
+    test "read as signed integers, alone and in an array, the invalid sentinel as nil" do
+      field_def = fn size ->
+        %FieldDefinition{
+          num: 1,
+          size: size,
+          base_type: ExtFit.Types.base_type_by_name(:sint8),
+          field: %ExtFit.Types.Field{name: "field", num: 1}
+        }
+      end
+
+      for endian <- [:little, :big] do
+        assert Decode.read_field_raw_value(<<0xFB>>, endian, field_def.(1)) == -5
+        assert Decode.read_field_raw_value(<<0x80>>, endian, field_def.(1)) == -128
+        assert Decode.read_field_raw_value(<<0x7E>>, endian, field_def.(1)) == 126
+        assert Decode.read_field_raw_value(<<0x7F>>, endian, field_def.(1)) == nil
+        assert Decode.read_field_raw_value(<<0x80, 0x7E, 0x7F, 0xFF>>, endian, field_def.(4)) == [-128, 126, nil, -1]
+      end
+    end
+  end
+
+  describe "sint8 developer field" do
+    test "decodes as a signed integer" do
+      %{input: input, records: records} = decode_fixture("DeveloperData.fit")
+
+      %FitData{__chunk__: %{index: index, offset: offset, size: size}} =
+        Enum.find(records, &dev_field(&1, "doughnuts_earned"))
+
+      # The developer fields follow the others, doughnuts_earned is the last byte of its record.
+      last = offset + size - 1
+      <<head::binary-size(^last), 1, tail::binary>> = input
+
+      assert {:ok, changed_records} = Decode.decode(head <> <<0xFB>> <> tail, verify_crc: false)
+
+      assert %FieldData{raw_value: -5, bytes: <<0xFB>>} =
+               changed_records |> Enum.at(index) |> dev_field("doughnuts_earned")
+    end
+  end
+
   describe "base_type_byte" do
     test "is the id of the base type", %{decoded: decoded} do
       field_defs =
@@ -224,6 +263,12 @@ defmodule ExtFit.DecodeBytesTest do
   defp definition_backed(%FitData{fields: fields}) do
     Enum.filter(fields, &match?(%{field_def: %type{}} when type in [FieldDefinition, DevFieldDefinition], &1))
   end
+
+  defp dev_field(%FitData{fields: fields}, name) do
+    Enum.find(fields, &match?(%FieldData{field_def: %DevFieldDefinition{field: %{name: ^name}}}, &1))
+  end
+
+  defp dev_field(_record, _name), do: nil
 
   defp header_byte(%FitData{time_offset: nil} = data) do
     dev = if data.is_developer_data, do: 0x20, else: 0

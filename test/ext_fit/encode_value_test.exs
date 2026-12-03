@@ -346,8 +346,6 @@ defmodule ExtFit.Encode.ValueTest do
     [min, min + 1, div(min + max, 2), max - 1, max]
     |> Enum.uniq()
     |> Enum.reject(&(&1 == invalid))
-    # The decoder reads sint8 as an unsigned byte (decode.ex `read_single_value`), so a negative one doesn't come back.
-    |> Enum.reject(&(name == :sint8 and &1 < 0))
   end
 
   defp reverse(binary), do: binary |> :binary.bin_to_list() |> Enum.reverse() |> :binary.list_to_bin()
