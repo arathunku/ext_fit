@@ -162,15 +162,18 @@ defmodule ExtFit.Decode do
 
     Stream.resource(
       fn -> new_cursor(data, decode_opts) end,
-      fn cursor ->
-        case verified_step(cursor) do
-          {:record, record, cursor} -> {if(yield?(record, framing), do: [record], else: []), cursor}
-          :done -> {:halt, cursor}
-          {:error, reason, rest} -> raise ExtFit.DecodeError, reason: reason, rest: rest
-        end
-      end,
+      &next_records(&1, framing),
       fn _cursor -> :ok end
     )
+  end
+
+  defp next_records(cursor, framing) do
+    case verified_step(cursor) do
+      {:record, record, cursor} -> {if(yield?(record, framing), do: [record], else: []), cursor}
+      {:skipped, cursor} -> next_records(cursor, framing)
+      :done -> {:halt, cursor}
+      {:error, reason, rest} -> raise ExtFit.DecodeError, reason: reason, rest: rest
+    end
   end
 
   defp reject_stream_options!(opts) do
@@ -227,13 +230,13 @@ defmodule ExtFit.Decode do
   defp yield?(%FitCrc{}, framing), do: :crc in framing
   defp yield?(%FitData{}, _framing), do: true
 
-  # `step/1`, preceded for the first record of each file by the checks of its CRCs.
+  # `step_record/1`, preceded for the first record of each file by the checks of its CRCs.
   defp verified_step({:header, data, state} = cursor) do
-    with :ok <- verify_file_crcs(data, state), do: step(cursor)
+    with :ok <- verify_file_crcs(data, state), do: step_record(cursor)
   end
 
   defp verified_step({:next_file, data, state}) when data != <<>>, do: verified_step(next_header(data, state))
-  defp verified_step(cursor), do: step(cursor)
+  defp verified_step(cursor), do: step_record(cursor)
 
   # The file starts at `data`. Errors carry the whole file as `rest`, like the header errors.
   defp verify_file_crcs(data, state) do
@@ -269,16 +272,17 @@ defmodule ExtFit.Decode do
   end
 
   defp collect(cursor, records) do
-    case step(cursor) do
+    case step_record(cursor) do
       {:record, record, cursor} -> collect(cursor, [record | records])
       :done -> {:ok, Enum.reverse(records)}
       {:error, reason, rest} -> {:error, reason, Enum.reverse(records), rest}
     end
   end
 
-  # The decoder is a cursor over the input: each `step/1` reads one record and returns it with the
-  # next cursor. A cursor is the phase of the current file, the bytes the phase reads from, and the
-  # file's state:
+  # The decoder is a cursor over the input: each `step_record/1` reads one record and returns it with the
+  # next cursor, or `{:skipped, cursor}` for a record `only` does not yield, which the caller steps
+  # past. A cursor is the phase of the current file, the bytes the phase reads from, and the file's
+  # state:
   #
   #     {:header, data, state}  -> {:body, body, tail, state} -> {:crc, tail, state}
   #           ^                                                        |
@@ -308,7 +312,7 @@ defmodule ExtFit.Decode do
     }
   end
 
-  defp step({:header, data, state}) do
+  defp step_record({:header, data, state}) do
     case read_fit_header(data, state) do
       {:ok, %FitHeader{body_size: body_size} = header, rest, state} ->
         {body, tail} = split_body(rest, body_size)
@@ -319,26 +323,26 @@ defmodule ExtFit.Decode do
     end
   end
 
-  defp step({:body, <<>>, tail, state}), do: step({:crc, tail, state})
+  defp step_record({:body, <<>>, tail, state}), do: step_record({:crc, tail, state})
 
-  defp step({:body, body, tail, state}) do
+  defp step_record({:body, body, tail, state}) do
     case read_record(body, state) do
       {:ok, record, body, state} -> {:record, record, {:body, body, tail, state}}
-      {:skipped, body, state} -> step({:body, body, tail, state})
+      {:skipped, body, state} -> {:skipped, {:body, body, tail, state}}
       {:error, reason, body_rest} -> {:error, reason, body_rest <> tail}
     end
   end
 
-  defp step({:crc, data, state}) do
+  defp step_record({:crc, data, state}) do
     case read_fit_crc(data, state) do
       {:ok, crc, rest, state} -> {:record, crc, {:next_file, rest, state}}
       {:error, reason, rest} -> {:error, reason, rest}
     end
   end
 
-  defp step({:next_file, <<>>, _state}), do: :done
+  defp step_record({:next_file, <<>>, _state}), do: :done
 
-  defp step({:next_file, data, state}), do: step(next_header(data, state))
+  defp step_record({:next_file, data, state}), do: step_record(next_header(data, state))
 
   defp next_header(data, state), do: {:header, data, new_file_state(data, state.opts, state.chunk, false)}
 
@@ -348,23 +352,34 @@ defmodule ExtFit.Decode do
     Map.merge(default_opts, Map.new(opts))
   end
 
+  @min_header_size 12
+  defguardp is_invalid_header_size(size) when size < @min_header_size or size == 13
+
   # > 12 byte header is considered legacy, using the 14 byte header is preferred
   # > Computing the CRC is optional when using a 14 byte file header
   # The header errors return the whole sub-file as `rest`: no header record was read.
-  defp read_fit_header(data, state) when byte_size(data) < 12 do
-    {:error, "Not enough bytes for a FIT header", state.fit_start}
+  defp read_fit_header(data, state) do
+    case header_bytes_needed(data) do
+      needed when byte_size(data) >= needed -> parse_fit_header(data, state)
+      @min_header_size -> {:error, "Not enough bytes for a FIT header", state.fit_start}
+      needed -> {:error, "Not enough bytes for header size #{needed}", state.fit_start}
+    end
   end
 
-  defp read_fit_header(<<header_size, _::binary>>, state) when header_size < 12 or header_size == 13 do
+  # The bytes of `data` the header read needs before it can tell the header from an error: the 12 bytes
+  # every header has, then the header size the first byte states. An invalid header size needs no more,
+  # the read errors.
+  defp header_bytes_needed(<<header_size, _::binary>> = data)
+       when byte_size(data) >= @min_header_size and not is_invalid_header_size(header_size), do: header_size
+
+  defp header_bytes_needed(_data), do: @min_header_size
+
+  defp parse_fit_header(<<header_size, _::binary>>, state) when is_invalid_header_size(header_size) do
     {:error, "Invalid header size: #{header_size}", state.fit_start}
   end
 
-  defp read_fit_header(<<header_size, _::binary>> = data, state) when byte_size(data) < header_size do
-    {:error, "Not enough bytes for header size #{header_size}", state.fit_start}
-  end
-
   # The first sub-file stays lenient about its type frame.
-  defp read_fit_header(
+  defp parse_fit_header(
          <<_::binary-size(8), type_frame::binary-size(4), _::binary>>,
          %{first_sub_file?: false} = state
        )
@@ -372,7 +387,7 @@ defmodule ExtFit.Decode do
     {:error, "Invalid type frame: #{inspect(type_frame)}", state.fit_start}
   end
 
-  defp read_fit_header(
+  defp parse_fit_header(
          <<header_size, protocol_ver, profile_ver::unit(8)-size(2)-little-integer,
            body_size::unit(8)-size(4)-integer-little, type_frame::binary-size(4), rest::binary>>,
          state
@@ -434,43 +449,41 @@ defmodule ExtFit.Decode do
     {body, tail}
   end
 
+  # The kind of record a header byte starts, with the fields of its header.
+  defp record_kind(
+         <<0::1, definition?::1, dev_data_flag::1, reserved::1, local_mesg_num::integer-little-size(4)-unit(1)>>
+       ) do
+    record_header = %{
+      is_developer_data: dev_data_flag == 1,
+      local_mesg_num: local_mesg_num,
+      reserved_bits: reserved * 0x10,
+      time_offset: nil
+    }
+
+    {if(definition? == 1, do: :definition, else: :data), record_header}
+  end
+
+  # compressed header
+  defp record_kind(<<1::1, local_mesg_num::2, time_offset::unit(1)-size(5)-integer>>) do
+    {:data,
+     %{
+       is_developer_data: false,
+       local_mesg_num: local_mesg_num,
+       reserved_bits: 0,
+       time_offset: time_offset
+     }}
+  end
+
   defp read_record(<<header::binary-size(1), rest::binary>> = data, state) do
     case_result =
-      case header do
-        # definition message
-        <<0::1, 1::1, dev_data_flag::1, reserved::1, local_mesg_num::integer-little-size(4)-unit(1)>> ->
-          record_header = %{
-            is_developer_data: dev_data_flag == 1,
-            local_mesg_num: local_mesg_num,
-            reserved_bits: reserved * 0x10,
-            time_offset: nil
-          }
-
+      case record_kind(header) do
+        {:definition, record_header} ->
           case read_def_mesg(rest, record_header, state) do
             {:ok, _def_mesg, _rest, _state} = result -> result
             {:error, reason} -> {:error, reason, data}
           end
 
-        # data message
-        <<0::1, 0::1, dev_data_flag::1, reserved::1, local_mesg_num::integer-little-size(4)-unit(1)>> ->
-          record_header = %{
-            is_developer_data: dev_data_flag == 1,
-            local_mesg_num: local_mesg_num,
-            reserved_bits: reserved * 0x10,
-            time_offset: nil
-          }
-
-          read_data_record(data, record_header, state)
-
-        # compressed header
-        <<1::1, local_mesg_num::2, time_offset::unit(1)-size(5)-integer>> ->
-          record_header = %{
-            is_developer_data: false,
-            local_mesg_num: local_mesg_num,
-            reserved_bits: 0,
-            time_offset: time_offset
-          }
-
+        {:data, record_header} ->
           read_data_record(data, record_header, state)
       end
 
@@ -502,23 +515,33 @@ defmodule ExtFit.Decode do
 
   # `data` starts at the record header byte, errors return it as the rest.
   defp read_data_record(<<_header, rest::binary>> = data, header, state) do
-    case Map.fetch(state.local_num_mapping, header.local_mesg_num) do
-      {:ok, def_mesg} ->
-        {all_field_defs, fields_size, timestamp_reads, _yielded?} =
+    case data_record_size(header.local_mesg_num, state) do
+      {:ok, size} when byte_size(data) >= size ->
+        def_mesg = Map.fetch!(state.local_num_mapping, header.local_mesg_num)
+
+        {all_field_defs, _fields_size, timestamp_reads, _yielded?} =
           Map.fetch!(state.all_field_defs, header.local_mesg_num)
 
-        if byte_size(rest) >= fields_size do
-          if timestamp_reads do
-            skip_data_mesg(rest, header, def_mesg, {fields_size, timestamp_reads}, state)
-          else
-            read_data_mesg(rest, header, def_mesg, all_field_defs, state)
-          end
+        if timestamp_reads do
+          skip_data_mesg(rest, header, def_mesg, {size, timestamp_reads}, state)
         else
-          {:error, "Truncated data message, local mesg num: #{header.local_mesg_num}", data}
+          read_data_mesg(rest, header, def_mesg, all_field_defs, state)
         end
 
-      :error ->
+      {:ok, _size} ->
+        {:error, "Truncated data message, local mesg num: #{header.local_mesg_num}", data}
+
+      :missing ->
         {:error, "Missing mesg num: #{header.local_mesg_num}", data}
+    end
+  end
+
+  # The bytes of a data record of local message `local_num`: its header byte and the fields of its
+  # definition, or `:missing` while no definition set the local message.
+  defp data_record_size(local_num, state) do
+    case state.all_field_defs do
+      %{^local_num => {_all_field_defs, fields_size, _timestamp_reads, _yielded?}} -> {:ok, 1 + fields_size}
+      _ -> :missing
     end
   end
 
@@ -532,10 +555,9 @@ defmodule ExtFit.Decode do
          state
        )
        when architecture in [0, 1] do
-    if definition_bytes_present?(rest, fields_count, header.is_developer_data) do
-      decode_def_mesg(data, header, state)
-    else
-      {:error, "couldn't read definition"}
+    case definition_size(rest, fields_count, header.is_developer_data) do
+      {:ok, size} when byte_size(rest) >= size -> decode_def_mesg(data, header, state)
+      _ -> {:error, "couldn't read definition"}
     end
   end
 
@@ -551,19 +573,20 @@ defmodule ExtFit.Decode do
     {:error, "couldn't read definition"}
   end
 
-  # Every field definition is 3 bytes: the field definitions, then for developer data the count of
-  # developer field definitions and those.
-  defp definition_bytes_present?(rest, fields_count, false), do: byte_size(rest) >= fields_count * 3
+  # The bytes of a definition after its fields count. Every field definition is 3 bytes: the field
+  # definitions, then for developer data the count of developer field definitions and those.
+  # `:incomplete` when `rest` does not even reach the count of developer field definitions.
+  defp definition_size(_rest, fields_count, false), do: {:ok, fields_count * 3}
 
-  defp definition_bytes_present?(rest, fields_count, true) do
+  defp definition_size(rest, fields_count, true) do
     fields_size = fields_count * 3
 
     case rest do
-      <<_fields::binary-size(^fields_size), dev_fields_count, dev_rest::binary>> ->
-        byte_size(dev_rest) >= dev_fields_count * 3
+      <<_fields::binary-size(^fields_size), dev_fields_count, _dev_rest::binary>> ->
+        {:ok, fields_size + 1 + dev_fields_count * 3}
 
       _ ->
-        false
+        :incomplete
     end
   end
 
@@ -719,7 +742,7 @@ defmodule ExtFit.Decode do
     num in [Profile.Types.mesg_num(:developer_data_id), Profile.Types.mesg_num(:field_description)]
   end
 
-  defp skip_data_mesg(data, header, def_mesg, {fields_size, timestamp_reads}, state) do
+  defp skip_data_mesg(data, header, def_mesg, {record_size, timestamp_reads}, state) do
     state =
       if header.time_offset do
         %{state | compressed_last_timestamp: compressed_timestamp(header.time_offset, state)}
@@ -738,8 +761,9 @@ defmodule ExtFit.Decode do
         end
       end)
 
+    fields_size = record_size - 1
     <<_::binary-size(^fields_size), rest::binary>> = data
-    {_chunk, next_chunk} = Chunk.mark(state.chunk, 1 + fields_size)
+    {_chunk, next_chunk} = Chunk.mark(state.chunk, record_size)
 
     {:skipped, rest, %{state | chunk: next_chunk}}
   end

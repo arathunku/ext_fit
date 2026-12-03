@@ -17,4 +17,40 @@ defmodule ExtFit.CRCTest do
 
     assert checked != []
   end
+
+  describe "update/2" do
+    test "feeding a binary in any two parts gives the CRC of the whole" do
+      data = "123456789"
+
+      for split <- 0..byte_size(data) do
+        <<first::binary-size(^split), second::binary>> = data
+        assert CRC.update(CRC.update(0, first), second) == CRC.crc(data), "split at #{split}"
+      end
+    end
+
+    test "feeding a fixture in chunks of any size gives the CRC of the whole file" do
+      data = ExtFit.Fixtures.paths() |> Enum.min_by(&File.stat!(&1).size) |> File.read!()
+
+      for chunk_size <- [1, 2, 3, 7, 12, 14, 255, 4096, byte_size(data)] do
+        chunked =
+          data
+          |> chunks(chunk_size)
+          |> Enum.reduce(0, &CRC.update(&2, &1))
+
+        assert chunked == CRC.crc(data), "chunks of #{chunk_size} bytes"
+      end
+    end
+
+    test "takes iodata" do
+      assert CRC.update(CRC.update(0, ["12", ["34"]]), [?5, "6789"]) == CRC.crc("123456789")
+    end
+  end
+
+  defp chunks(<<>>, _size), do: []
+
+  defp chunks(data, size) do
+    take = min(size, byte_size(data))
+    <<chunk::binary-size(^take), rest::binary>> = data
+    [chunk | chunks(rest, size)]
+  end
 end

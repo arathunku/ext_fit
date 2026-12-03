@@ -10,7 +10,7 @@
 
 - FIT profile updated from 21.126 to 21.222 (new messages such as `training_settings`, `battery`, the
   `hsa_*` Health SDK logging messages and `skin_temp_overnight`, plus new enum values)
-- `ExtFit.CRC.crc/1` computes the FIT CRC-16
+- `ExtFit.CRC.crc/1` computes the FIT CRC-16, `ExtFit.CRC.update/2` continues it over further chunks
 - `ExtFit.Encode.encode/2` and `encode!/2` write decoded records back to a FIT binary, byte for byte
   (`checksums: :preserve | :recompute`)
 - `ExtFit.Encode.encode/2` option `field_bytes: :prefer | :ignore` writes a field from its kept `bytes` (default) or

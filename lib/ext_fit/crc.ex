@@ -27,13 +27,26 @@ defmodule ExtFit.CRC do
 
   """
   @spec crc(iodata()) :: 0..0xFFFF
-  def crc(data) do
-    data |> IO.iodata_to_binary() |> update(0)
+  def crc(data), do: update(0, data)
+
+  @doc """
+  Continues the CRC-16 `crc` of the bytes read so far with `data`, so a stream of chunks can be
+  checksummed without joining them. `crc(data)` is `update(0, data)`.
+
+  ## Examples
+
+      iex> 0 |> ExtFit.CRC.update("1234") |> ExtFit.CRC.update("56789")
+      0xBB3D
+
+  """
+  @spec update(0..0xFFFF, iodata()) :: 0..0xFFFF
+  def update(crc, data) do
+    data |> IO.iodata_to_binary() |> update_bytes(crc)
   end
 
-  defp update(<<>>, crc), do: crc
+  defp update_bytes(<<>>, crc), do: crc
 
-  defp update(<<byte, rest::binary>>, crc) do
-    update(rest, bxor(elem(@table, bxor(crc, byte) &&& 0xFF), crc >>> 8))
+  defp update_bytes(<<byte, rest::binary>>, crc) do
+    update_bytes(rest, bxor(elem(@table, bxor(crc, byte) &&& 0xFF), crc >>> 8))
   end
 end
