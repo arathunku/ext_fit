@@ -27,6 +27,9 @@
 - `ExtFit.Decode.decode/2` is up to about 17% faster and allocates up to about 30% less on files with many component
   fields (a large multisport activity; a typical watch file gains little): a component's target field is found by its
   number in a lookup built from the profile instead of a scan of the message's fields. The decoded values do not change
+- `ExtFit.Decode.decode/2` is a further 14% faster and allocates 18% less on the same large multisport activity (a
+  typical watch file gains little): a component is read as one integer instead of bit by bit. The decoded values do not
+  change
 
 ### Bug fixes
 

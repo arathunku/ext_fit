@@ -1101,36 +1101,22 @@ defmodule ExtFit.Decode do
     put_in(state, [:dev_field_defs, dev_data_index], data)
   end
 
-  @bit_mask [1, 2, 4, 8, 16, 32, 64, 128]
-  # Extracts component value given bitstring
-  defp extract_component(input, bits, offset) when is_number(bits) and bits > 0 do
+  # Extracts the `bits`-wide little-endian bit field at bit `offset` of `input`; bits past the end
+  # of `input` read as 0. Public only so the tests can compare it with a bit-by-bit reference.
+  @doc false
+  @spec extract_component(binary(), pos_integer(), non_neg_integer()) :: non_neg_integer() | :invalid
+  def extract_component(input, bits, offset) when is_number(bits) and bits > 0 do
     skipped_bytes = div(offset, 8)
 
     if skipped_bytes >= byte_size(input) do
       :invalid
     else
-      <<_skipped::binary-size(^skipped_bytes)-unit(8), bytes::binary>> = input
+      shift = rem(offset, 8)
+      needed_bytes = min(div(shift + bits + 7, 8), byte_size(input) - skipped_bytes)
 
-      0..(bits - 1)
-      |> Enum.reduce({0, bytes}, fn pos, {acc, bytes} ->
-        full_offset = offset + pos
-        nbit = rem(full_offset, 8)
+      value = :binary.decode_unsigned(binary_part(input, skipped_bytes, needed_bytes), :little)
 
-        case bytes do
-          <<byte::8, rest::binary>> ->
-            acc = acc ||| ((byte &&& Enum.at(@bit_mask, nbit)) >>> nbit) <<< pos
-
-            if nbit == 7 do
-              {acc, rest}
-            else
-              {acc, bytes}
-            end
-
-          _ ->
-            {acc, nil}
-        end
-      end)
-      |> elem(0)
+      value >>> shift &&& (1 <<< bits) - 1
     end
   end
 

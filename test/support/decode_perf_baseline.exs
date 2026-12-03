@@ -15,17 +15,17 @@
   versions: %{otp: "28", elixir: "1.20"},
   fixtures: %{
     "2023-06-04-garmin-955-running.fit" => %{
-      reductions: 14_063_987,
+      reductions: 14_062_563,
       allocated_words: 17_645_940,
       peak_heap_words: 2_108_362
     },
-    "Activity.fit" => %{reductions: 34_158, allocated_words: 37_813, peak_heap_words: 4442},
+    "Activity.fit" => %{reductions: 24_421, allocated_words: 30_837, peak_heap_words: 4437},
     "activity-large-fenxi2-multisport.fit" => %{
-      reductions: 54_826_695,
-      allocated_words: 58_733_736,
-      peak_heap_words: 5_607_476
+      reductions: 39_706_668,
+      allocated_words: 48_166_800,
+      peak_heap_words: 5_548_311
     },
-    "avg-speed.fit" => %{reductions: 34_776_341, allocated_words: 39_328_811, peak_heap_words: 4_452_342},
-    "compressed-speed-distance.fit" => %{reductions: 1_137_927, allocated_words: 1_168_241, peak_heap_words: 142_553}
+    "avg-speed.fit" => %{reductions: 26_456_712, allocated_words: 33_478_127, peak_heap_words: 4_289_942},
+    "compressed-speed-distance.fit" => %{reductions: 543_208, allocated_words: 736_245, peak_heap_words: 145_598}
   }
 }
