@@ -15,17 +15,30 @@ defmodule ExtFit.DecodeStreamTest do
 
   describe "a valid file" do
     test "streams the records decode/2 returns, under each option set" do
-      streamed =
-        for opts <- @option_sets,
-            %{name: name, input: input, records: records} <- ExtFit.Fixtures.decoded(opts),
-            crcs_match?(records),
-            reduce: 0 do
-          count ->
-            assert Enum.to_list(Decode.stream(input, opts)) === records, "#{name} with #{inspect(opts)}"
-            count + 1
-        end
+      # Decoded in tasks, which copy the records: only `===` is compared here, not shared terms.
+      fixtures =
+        @option_sets
+        |> Task.async_stream(
+          fn opts ->
+            for fixture <- ExtFit.Fixtures.decoded(opts), crcs_match?(fixture.records), do: {opts, fixture}
+          end,
+          timeout: :infinity
+        )
+        |> Enum.flat_map(fn {:ok, fixtures} -> fixtures end)
 
-      assert streamed > 40
+      differing =
+        fixtures
+        |> Task.async_stream(
+          fn {opts, %{name: name, input: input, records: records}} ->
+            if Enum.to_list(Decode.stream(input, opts)) === records, do: [], else: ["#{name} with #{inspect(opts)}"]
+          end,
+          ordered: false,
+          timeout: :infinity
+        )
+        |> Enum.flat_map(fn {:ok, differing} -> differing end)
+
+      assert differing == []
+      assert length(fixtures) > 40
     end
 
     test "streams chained files" do

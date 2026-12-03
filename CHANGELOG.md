@@ -20,6 +20,9 @@
   `ExtFit.DecodeError` where `decode/2` returns an error. While `verify_crc` is `true`, it also raises before
   the first record of a file whose header or file CRC does not match or is missing (`verify_crc: false` skips
   that check)
+- `ExtFit.Decode.stream/2` options `only` (the messages to yield, the others are skipped without being decoded) and
+  `framing` (which of `:header`, `:definition` and `:crc` to yield, all by default, none with `only`). A record
+  that is yielded equals the one of the unfiltered stream. `decode/2` raises `ArgumentError` for either option
 - Decoded records keep the raw bytes an encoder needs to rebuild the file: `bytes` of `FieldData`,
   `base_type_byte` of `FieldDefinition` (the type as written, also when the decoder corrects a misaligned one),
   `extra` of `FitHeader` (header bytes past 14), `time_offset` of `FitData` (compressed timestamp headers) and

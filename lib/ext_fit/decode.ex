@@ -30,8 +30,12 @@ defmodule ExtFit.Decode do
       Processor.DefaultProcessor,
       Processor.StandardUnitsProcessor
       # Processor.DebugProcessor
-    ]
+    ],
+    only: nil
   }
+
+  @stream_options [:only, :framing]
+  @framing_kinds [:header, :definition, :crc]
 
   @doc "See `decode/2` for details. `decode!` raises an error in case decoding fails."
   def decode!(data, opts \\ []) do
@@ -91,6 +95,8 @@ defmodule ExtFit.Decode do
   """
   @spec decode(binary(), keyword()) :: {:ok, [Record.t()]} | {:error, String.t(), [Record.t()], binary()}
   def decode(data, opts \\ []) when is_binary(data) and is_list(opts) do
+    reject_stream_options!(opts)
+
     data
     |> new_cursor(build_options(@default_opts, opts))
     |> collect([])
@@ -113,6 +119,26 @@ defmodule ExtFit.Decode do
   yields `records`, then raises `ExtFit.DecodeError` with the same `reason` and `rest`. A consumer that
   stops before that point never sees the error.
 
+  ## Filters
+
+  A stream takes two options `decode/2` does not, which raises `ArgumentError` when given either of them.
+  A value that is not valid raises `ArgumentError` when `stream/2` is called, not when the stream is
+  consumed.
+
+    * `:only` is a list of message names (`:record`, `:lap`, ...). The stream yields only the data
+      records of those messages, and does not decode the others, which is faster. A record it yields is
+      equal to the same record of the unfiltered stream. Defaults to `nil`: every message, as when
+      `:only` is left out. A message that is not in the profile has no name to list, so with `:only` it
+      is always skipped.
+    * `:framing` is a subset of `[:header, :definition, :crc]`, the kinds of non-data records the stream
+      yields. Defaults to all three, or to `[]` when `:only` is given (not `nil`).
+
+  `developer_data_id` and `field_description` are always read, so the developer fields of the messages
+  kept are decoded, but they are yielded only when listed in `:only`. Processors do not run for the
+  data messages the stream skips.
+
+      ExtFit.Decode.stream(bin, only: [:lap, :session])
+
   ## CRC
 
   Unlike `decode/2`, which sets `:matched` on the CRC records, a stream refuses a file whose CRC does
@@ -129,11 +155,16 @@ defmodule ExtFit.Decode do
   """
   @spec stream(binary(), keyword()) :: Enumerable.t(Record.t())
   def stream(data, opts \\ []) when is_binary(data) and is_list(opts) do
+    {filters, decode_opts} = Keyword.split(opts, @stream_options)
+    only = fetch_only!(filters)
+    framing = fetch_framing!(filters, only)
+    decode_opts = @default_opts |> build_options(decode_opts) |> Map.put(:only, only)
+
     Stream.resource(
-      fn -> new_cursor(data, build_options(@default_opts, opts)) end,
+      fn -> new_cursor(data, decode_opts) end,
       fn cursor ->
         case verified_step(cursor) do
-          {:record, record, cursor} -> {[record], cursor}
+          {:record, record, cursor} -> {if(yield?(record, framing), do: [record], else: []), cursor}
           :done -> {:halt, cursor}
           {:error, reason, rest} -> raise ExtFit.DecodeError, reason: reason, rest: rest
         end
@@ -141,6 +172,60 @@ defmodule ExtFit.Decode do
       fn _cursor -> :ok end
     )
   end
+
+  defp reject_stream_options!(opts) do
+    for option <- @stream_options, Keyword.has_key?(opts, option) do
+      raise ArgumentError,
+            "the #{inspect(option)} option is only available in ExtFit.Decode.stream/2: decode/2 returns " <>
+              "every record, so that `ExtFit.Encode.encode!(records) <> rest` rebuilds the input"
+    end
+
+    :ok
+  end
+
+  defp fetch_only!(filters) do
+    case Keyword.get(filters, :only) do
+      nil ->
+        nil
+
+      names when is_list(names) ->
+        Enum.each(names, fn name ->
+          if not is_atom(name) or match?({:error, _}, Profile.Messages.by_name(name)) do
+            raise ArgumentError, "the :only option takes message names of the profile, got: #{inspect(name)}"
+          end
+        end)
+
+        names
+
+      other ->
+        raise ArgumentError, "the :only option takes a list of message names, got: #{inspect(other)}"
+    end
+  end
+
+  # The kinds of framing records the stream yields: all by default, none when `only` is given.
+  defp fetch_framing!(filters, only) do
+    case Keyword.fetch(filters, :framing) do
+      :error ->
+        if only, do: [], else: @framing_kinds
+
+      {:ok, kinds} when is_list(kinds) ->
+        Enum.each(kinds, fn kind ->
+          if kind not in @framing_kinds do
+            raise ArgumentError, "the :framing option takes #{inspect(@framing_kinds)}, got: #{inspect(kind)}"
+          end
+        end)
+
+        kinds
+
+      {:ok, other} ->
+        raise ArgumentError, "the :framing option takes a list of #{inspect(@framing_kinds)}, got: #{inspect(other)}"
+    end
+  end
+
+  defp yield?(%FitHeader{}, framing), do: :header in framing
+  defp yield?(%FitDefinition{}, framing), do: :definition in framing
+  defp yield?(%FitCrc{}, framing), do: :crc in framing
+  defp yield?(%FitData{}, _framing), do: true
 
   # `step/1`, preceded for the first record of each file by the checks of its CRCs.
   defp verified_step({:header, data, state} = cursor) do
@@ -239,6 +324,7 @@ defmodule ExtFit.Decode do
   defp step({:body, body, tail, state}) do
     case read_record(body, state) do
       {:ok, record, body, state} -> {:record, record, {:body, body, tail, state}}
+      {:skipped, body, state} -> step({:body, body, tail, state})
       {:error, reason, body_rest} -> {:error, reason, body_rest <> tail}
     end
   end
@@ -392,23 +478,41 @@ defmodule ExtFit.Decode do
       {:ok, record, rest, state} ->
         record = process_record(record, state)
         state = maybe_store_dev_field(record, state)
-        {record, state} = share_repeated_fields(record, state)
 
-        {:ok, record, rest, state}
+        if yielded?(record, state) do
+          {record, state} = share_repeated_fields(record, state)
 
-      err ->
-        err
+          {:ok, record, rest, state}
+        else
+          {:skipped, rest, state}
+        end
+
+      other ->
+        other
     end
   end
+
+  # The decision `decode_def_mesg/3` stored with the definition of the record's local message.
+  defp yielded?(%FitData{local_mesg_num: num}, state) do
+    {_all_field_defs, _fields_size, _timestamp_reads, yielded?} = Map.fetch!(state.all_field_defs, num)
+    yielded?
+  end
+
+  defp yielded?(_record, _state), do: true
 
   # `data` starts at the record header byte, errors return it as the rest.
   defp read_data_record(<<_header, rest::binary>> = data, header, state) do
     case Map.fetch(state.local_num_mapping, header.local_mesg_num) do
       {:ok, def_mesg} ->
-        {all_field_defs, fields_size} = Map.fetch!(state.all_field_defs, header.local_mesg_num)
+        {all_field_defs, fields_size, timestamp_reads, _yielded?} =
+          Map.fetch!(state.all_field_defs, header.local_mesg_num)
 
         if byte_size(rest) >= fields_size do
-          read_data_mesg(rest, header, def_mesg, all_field_defs, state)
+          if timestamp_reads do
+            skip_data_mesg(rest, header, def_mesg, {fields_size, timestamp_reads}, state)
+          else
+            read_data_mesg(rest, header, def_mesg, all_field_defs, state)
+          end
         else
           {:error, "Truncated data message, local mesg num: #{header.local_mesg_num}", data}
         end
@@ -537,11 +641,18 @@ defmodule ExtFit.Decode do
     all_field_defs = def_mesg.field_defs ++ def_mesg.dev_field_defs
     fields_size = Enum.reduce(all_field_defs, 0, &(&1.size + &2))
 
+    # With `only`, the data messages of other messages are not yielded. Developer data messages are always
+    # decoded, whether yielded or not: the developer fields of later messages depend on them.
+    only = state.opts.only
+    yielded? = only == nil or Record.name(def_mesg) in only
+    decoded? = yielded? or developer_data_mesg?(def_mesg)
+    timestamp_reads = if decoded?, do: nil, else: timestamp_reads(all_field_defs)
+
     state =
       state
       |> put_in([:local_num_mapping, header.local_mesg_num], def_mesg)
       |> put_in([:accumulated_targets, header.local_mesg_num], accumulated_targets(def_mesg))
-      |> put_in([:all_field_defs, header.local_mesg_num], {all_field_defs, fields_size})
+      |> put_in([:all_field_defs, header.local_mesg_num], {all_field_defs, fields_size, timestamp_reads, yielded?})
       |> Map.put(:chunk, next_chunk)
 
     {:ok, def_mesg, rest, state}
@@ -573,6 +684,69 @@ defmodule ExtFit.Decode do
     }
   end
 
+  # A data message `only` doesn't list is not decoded: its bytes are skipped. Of everything decoding it
+  # would do, only the state shared with other messages is kept up to date:
+  #
+  #   - the chunk, which every record advances
+  #   - `compressed_last_timestamp`, set by a compressed timestamp header and by the timestamp field
+  #   - developer data, see `decode_def_mesg/3`: those messages are decoded, not skipped
+  #
+  # An accumulator or the hr anchor offset is only read by messages of the same message type, which
+  # `only` skips whole, and `previous_fields` only shares terms.
+  #
+  # Only a timestamp field (253) sets `compressed_last_timestamp`: no field 253 has components, and no
+  # component targets it, see the SDK guard in test/ext_fit/profile_test.exs.
+  #
+  # `timestamp_reads` is nil when the messages are decoded, else the timestamp fields to read as
+  # `{offset in the message, field definition}`.
+  defp timestamp_reads(all_field_defs) do
+    timestamp_num = Profile.Messages.field_num(:timestamp)
+
+    {reads, _offset} =
+      Enum.reduce(all_field_defs, {[], 0}, fn field_def, {reads, offset} ->
+        # Only a shortcut: `read_field/3` returns nil for a field of no profile field as well.
+        if field_def.num == timestamp_num and field_def.field != nil do
+          {[{offset, field_def} | reads], offset + field_def.size}
+        else
+          {reads, offset + field_def.size}
+        end
+      end)
+
+    Enum.reverse(reads)
+  end
+
+  defp developer_data_mesg?(%FitDefinition{global_mesg_num: num}) do
+    num in [Profile.Types.mesg_num(:developer_data_id), Profile.Types.mesg_num(:field_description)]
+  end
+
+  defp skip_data_mesg(data, header, def_mesg, {fields_size, timestamp_reads}, state) do
+    state =
+      if header.time_offset do
+        %{state | compressed_last_timestamp: compressed_timestamp(header.time_offset, state)}
+      else
+        state
+      end
+
+    state =
+      Enum.reduce(timestamp_reads, state, fn {offset, field_def}, state ->
+        size = field_def.size
+        <<_::binary-size(^offset), bin::binary-size(^size), _::binary>> = data
+
+        case read_field_raw_value(bin, def_mesg.endian, field_def) do
+          nil -> state
+          raw_value -> %{state | compressed_last_timestamp: raw_value}
+        end
+      end)
+
+    <<_::binary-size(^fields_size), rest::binary>> = data
+    {_chunk, next_chunk} = Chunk.mark(state.chunk, 1 + fields_size)
+
+    {:skipped, rest, %{state | chunk: next_chunk}}
+  end
+
+  defp compressed_timestamp(time_offset, state),
+    do: apply_compressed_accumulation(time_offset, state.compressed_last_timestamp, 5)
+
   defp read_data_mesg(data, header, def_mesg, all_field_defs, state) do
     {base_fields, state} =
       case header.time_offset do
@@ -580,7 +754,7 @@ defmodule ExtFit.Decode do
           {[], state}
 
         raw_value when is_number(raw_value) ->
-          value = apply_compressed_accumulation(raw_value, state.compressed_last_timestamp, 5)
+          value = compressed_timestamp(raw_value, state)
           state = %{state | compressed_last_timestamp: value}
           field = Profile.Messages.field(:timestamp)
 

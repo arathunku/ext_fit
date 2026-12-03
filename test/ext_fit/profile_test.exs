@@ -42,6 +42,22 @@ defmodule ExtFit.ProfileTest do
     end
   end
 
+  # ExtFit.Decode.stream/2 skips messages it doesn't yield and reads only their timestamp field (253) to
+  # keep the compressed timestamp clock right. A field that wrote the clock through components would be missed.
+  test "no field 253 has components, and no component targets field 253" do
+    fields = for {_, msg} <- Messages.messages(), {_, field} <- msg.fields, do: {msg, field}
+
+    for {_msg, field} <- fields, field.num == 253 do
+      assert field.components == []
+      assert Enum.flat_map(field.subfields, & &1.components) == []
+    end
+
+    for {_msg, field} <- fields,
+        component <- field.components ++ Enum.flat_map(field.subfields, & &1.components) do
+      refute component.num == 253
+    end
+  end
+
   test "field_by_num/2 returns nil for an unknown message or field" do
     assert Messages.field_by_num(65_000, 0) == nil
     assert Messages.field_by_num(Messages.by_name(:record).num, 250) == nil

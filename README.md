@@ -44,10 +44,12 @@ with a wrong CRC by raising `ExtFit.DecodeError` (pass `verify_crc: false` to sk
 ```elixir
 "my-file.fit"
 |> File.read!()
-|> ExtFit.Decode.stream()
-|> Stream.filter(&match?(%ExtFit.Record.FitData{def_mesg: %{mesg_type: %ExtFit.Profile.Messages.Record{}}}, &1))
+|> ExtFit.Decode.stream(only: [:record, :lap])
 |> Enum.take(10)
 ```
+
+`only:` lists the messages to yield, and the others are skipped without being decoded. See the `stream/2`
+docs for the `framing:` option.
 
 The docs can be found at <https://hexdocs.pm/ext_fit>.
 
