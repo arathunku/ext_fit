@@ -85,7 +85,8 @@ end
 defmodule ExtFit.Types.Subfield do
   @moduledoc """
   Alternative interpretation of an `ExtFit.Types.Field`, selected when one of its
-  `:ref_fields` matches a value in the same message.
+  `:ref_fields` matches a value in the same message. Subfields keep the order of
+  Garmin's profile, and when several match, the first one wins.
   """
   @derive {Inspect, optional: ~w(scale offset units components ref_fields)a}
   defstruct name: nil,

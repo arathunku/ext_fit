@@ -17,6 +17,8 @@
 - `ExtFit.Processor.DebugProcessor` logs each definition and data record at debug level; before, it logged nothing
 - `__chunk__` of a developer-data definition now includes its developer field count byte; before, it was one byte
   short and every later record's `__chunk__.offset` pointed one byte early per developer-data definition before it
+- Subfields keep the FIT profile order, so when two subfields match the first one in the profile wins, as in the
+  FIT SDK; before, the generated profile listed every field's subfields in reverse
 
 ### Backwards incompatible changes
 
@@ -25,6 +27,11 @@
 - FIT profile 21.222: existing fields gain subfields (for example `session.total_cycles` resolves to
   `total_pushes` or `total_reps` for some sports) and new fields get names (`session` field 211 is
   `avg_grade_adjusted_speed`), so `FieldData.field` and names change for such files
+- Subfield order: a field matching two subfields resolves to the one listed first in the profile now. `workout_step.target_value` of a
+  `repeat_until_*` step is `target_speed_zone`, `target_hr_zone`, `target_cadence_zone` or `target_power_zone` for
+  such a target (was `repeat_*`) and `repeat_*` for a swim stroke target (was `target_stroke_type`).
+  `session.total_cycles` with sub sport `strength_training` or `station` is `total_reps` (was `total_strides`,
+  `total_strokes` or `total_pushes` for their sports). `Field.subfields` lists subfields in profile order
 - `ExtFit.Processor.record/0` type renamed to `fit_record/0` (`record/0` shadowed the built-in type)
 
 ## 0.1.0 (2024-03-29)

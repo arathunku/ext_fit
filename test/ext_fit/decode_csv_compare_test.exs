@@ -76,11 +76,6 @@ defmodule ExtFit.DecodeCsvCompareTest do
     # Bug 5: record.enhanced_speed, the nested component of compressed_speed_distance -> speed is
     # read from the parent field's bits instead of the speed value.
     %{file: "compressed-speed-distance.fit", message: "record", field: "enhanced_speed", bug: 5},
-    # Bug 7: the profile generator stores subfields in reverse order, so when two subfields match
-    # the wrong one wins: step 3 (repeat_until_hr_greater_than, target_type heart_rate) decodes
-    # target_value as repeat_hr, the profile order (and FitCSVTool) gives target_hr_zone.
-    %{file: "WorkoutRepeatGreaterThanStep.fit", message: "workout_step", field: "repeat_hr", bug: 7},
-    %{file: "WorkoutRepeatGreaterThanStep.fit", message: "workout_step", field: "target_hr_zone", bug: 7},
     # Bug 8: an all-invalid array source (compressed_speed_distance FF FF FF) still expands its
     # components, adding speed 40.95 and distance 255.94 next to the real values; enhanced_speed
     # also gets 655.35 because the nested component re-reads the parent field (bug 5).

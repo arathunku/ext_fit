@@ -4,6 +4,7 @@ defmodule ExtFit.DecodeTest do
   alias ExtFit.Chunk
   alias ExtFit.Decode
   alias ExtFit.Field
+  alias ExtFit.Profile.Messages
   alias ExtFit.Record
   alias ExtFit.Record.FitCrc
   alias ExtFit.Record.FitData
@@ -218,6 +219,40 @@ defmodule ExtFit.DecodeTest do
     data = Enum.find(fields, &(&1.field && &1.field.num == 3))
 
     assert %ExtFit.Types.Field{name: :data} = data.field
+  end
+
+  test "subfields keep the profile order - WorkoutRepeatGreaterThanStep.fit" do
+    records = "WorkoutRepeatGreaterThanStep.fit" |> read_file() |> Decode.decode!()
+
+    # step 3 matches both repeat_hr (duration_type) and target_hr_zone (target_type): the first
+    # subfield in profile order wins, as in the FIT SDK
+    step =
+      for %FitData{def_mesg: %FitDefinition{global_mesg_num: 27}} = record <- records,
+          values = field_data_values(record),
+          {:wkt_step_name, "Rep"} in values,
+          do: values
+
+    assert [
+             [
+               message_index: 3,
+               wkt_step_name: "Rep",
+               # repeat_until_hr_greater_than
+               duration_type: 11,
+               duration_step: 1,
+               # heart_rate
+               target_type: 1,
+               target_hr_zone: 80,
+               intensity: 0
+             ]
+           ] = step
+
+    %{fields: %{target_value: target_value}} = Messages.by_name(:workout_step)
+
+    assert [:target_speed_zone, :target_hr_zone | _] = Enum.map(target_value.subfields, & &1.name)
+
+    %{fields: %{total_cycles: total_cycles}} = Messages.by_name(:session)
+
+    assert [:total_reps | _] = Enum.map(total_cycles.subfields, & &1.name)
   end
 
   test "reads invalid strava product strava-android-app-201.10-b1218918.fit file" do

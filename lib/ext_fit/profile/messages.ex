@@ -10,6 +10,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        },
+        %{
           example: "1",
           name: :garmin_product,
           ref_fields: [
@@ -19,11 +24,6 @@ defmodule ExtFit.Profile.Messages do
             manufacturer: "tacx"
           ],
           type: :garmin_product
-        },
-        %{
-          name: :favero_product,
-          ref_fields: [manufacturer: "favero_electronics"],
-          type: :favero_product
         }
       ]
     )
@@ -103,6 +103,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        },
+        %{
           example: "1",
           name: :garmin_product,
           ref_fields: [
@@ -112,11 +117,6 @@ defmodule ExtFit.Profile.Messages do
             manufacturer: "tacx"
           ],
           type: :garmin_product
-        },
-        %{
-          name: :favero_product,
-          ref_fields: [manufacturer: "favero_electronics"],
-          type: :favero_product
         }
       ]
     )
@@ -159,8 +159,8 @@ defmodule ExtFit.Profile.Messages do
       subfields: [
         %{
           example: "1",
-          name: :max_per_file_type,
-          ref_fields: [count_type: "max_per_file_type"],
+          name: :num_per_file,
+          ref_fields: [count_type: "num_per_file"],
           type: :uint16
         },
         %{
@@ -171,8 +171,8 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :num_per_file,
-          ref_fields: [count_type: "num_per_file"],
+          name: :max_per_file_type,
+          ref_fields: [count_type: "max_per_file_type"],
           type: :uint16
         }
       ]
@@ -442,8 +442,8 @@ defmodule ExtFit.Profile.Messages do
 
     field(1, :layout, :byte,
       subfields: [
-        %{name: :analog_layout, ref_fields: [mode: "analog"], type: :analog_watchface_layout},
-        %{name: :digital_layout, ref_fields: [mode: "digital"], type: :digital_watchface_layout}
+        %{name: :digital_layout, ref_fields: [mode: "digital"], type: :digital_watchface_layout},
+        %{name: :analog_layout, ref_fields: [mode: "analog"], type: :analog_watchface_layout}
       ]
     )
   end
@@ -575,15 +575,15 @@ defmodule ExtFit.Profile.Messages do
       subfields: [
         %{
           example: "1",
-          name: :heart_rate_local_device_type,
-          ref_fields: [heart_rate_source_type: "local"],
-          type: :local_device_type
-        },
-        %{
-          example: "1",
           name: :heart_rate_antplus_device_type,
           ref_fields: [heart_rate_source_type: "antplus"],
           type: :antplus_device_type
+        },
+        %{
+          example: "1",
+          name: :heart_rate_local_device_type,
+          ref_fields: [heart_rate_source_type: "local"],
+          type: :local_device_type
         }
       ]
     )
@@ -796,11 +796,18 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
-          comment: "total number of pushes in a session",
-          name: :total_pushes,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          example: "1",
+          name: :total_reps,
+          ref_fields: [sub_sport: "strength_training", sport: "hiit", sub_sport: "station"],
           type: :uint32,
-          units: ["pushes"]
+          units: ["reps"]
+        },
+        %{
+          example: "1",
+          name: :total_strides,
+          ref_fields: [sport: "running", sport: "walking"],
+          type: :uint32,
+          units: ["strides"]
         },
         %{
           example: "1",
@@ -815,18 +822,11 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes"]
         },
         %{
-          example: "1",
-          name: :total_strides,
-          ref_fields: [sport: "running", sport: "walking"],
+          comment: "total number of pushes in a session",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
           type: :uint32,
-          units: ["strides"]
-        },
-        %{
-          example: "1",
-          name: :total_reps,
-          ref_fields: [sub_sport: "strength_training", sport: "hiit", sub_sport: "station"],
-          type: :uint32,
-          units: ["reps"]
+          units: ["pushes"]
         }
       ],
       units: ["cycles"]
@@ -865,18 +865,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
-          comment: "average pushes per minute in a session",
-          name: :avg_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint8,
-          units: ["pushes/min"]
-        },
-        %{
           example: "1",
-          name: :avg_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :avg_running_cadence,
+          ref_fields: [sport: "running"],
           type: :uint8,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           example: "1",
@@ -887,10 +880,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :avg_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           type: :uint8,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "average pushes per minute in a session",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -900,18 +900,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
-          comment: "max pushes per minute in a session",
-          name: :max_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint8,
-          units: ["pushes/min"]
-        },
-        %{
           example: "1",
-          name: :max_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :max_running_cadence,
+          ref_fields: [sport: "running"],
           type: :uint8,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           example: "1",
@@ -922,10 +915,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :max_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           type: :uint8,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "max pushes per minute in a session",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -1443,11 +1443,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
-          comment: "total number of pushes in a lap",
-          name: :total_pushes,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          example: "1",
+          name: :total_strides,
+          ref_fields: [sport: "running", sport: "walking"],
           type: :uint32,
-          units: ["pushes"]
+          units: ["strides"]
         },
         %{
           example: "1",
@@ -1462,11 +1462,11 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes"]
         },
         %{
-          example: "1",
-          name: :total_strides,
-          ref_fields: [sport: "running", sport: "walking"],
+          comment: "total number of pushes in a lap",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
           type: :uint32,
-          units: ["strides"]
+          units: ["pushes"]
         }
       ],
       units: ["cycles"]
@@ -1499,18 +1499,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
-          comment: "average pushes per minute in a lap",
-          name: :avg_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint8,
-          units: ["pushes/min"]
-        },
-        %{
           example: "1",
-          name: :avg_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :avg_running_cadence,
+          ref_fields: [sport: "running"],
           type: :uint8,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           example: "1",
@@ -1521,10 +1514,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :avg_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           type: :uint8,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "average pushes per minute in a lap",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -1534,18 +1534,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
-          comment: "max pushes per minute in a lap",
-          name: :max_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint8,
-          units: ["pushes/min"]
-        },
-        %{
           example: "1",
-          name: :max_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :max_running_cadence,
+          ref_fields: [sport: "running"],
           type: :uint8,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           example: "1",
@@ -1556,10 +1549,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :max_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           type: :uint8,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "max pushes per minute in a lap",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -2291,6 +2291,148 @@ defmodule ExtFit.Profile.Messages do
     field(3, :data, :uint32,
       example: "1",
       subfields: [
+        %{example: "1", name: :timer_trigger, ref_fields: [event: "timer"], type: :timer_trigger},
+        %{
+          example: "1",
+          name: :course_point_index,
+          ref_fields: [event: "course_point"],
+          type: :message_index
+        },
+        %{
+          example: "1",
+          name: :battery_level,
+          ref_fields: [event: "battery"],
+          scale: [1000],
+          type: :uint16,
+          units: ["V"]
+        },
+        %{
+          example: "1",
+          name: :virtual_partner_speed,
+          ref_fields: [event: "virtual_partner_pace"],
+          scale: [1000],
+          type: :uint16,
+          units: ["m/s"]
+        },
+        %{
+          example: "1",
+          name: :hr_high_alert,
+          ref_fields: [event: "hr_high_alert"],
+          type: :uint8,
+          units: ["bpm"]
+        },
+        %{
+          example: "1",
+          name: :hr_low_alert,
+          ref_fields: [event: "hr_low_alert"],
+          type: :uint8,
+          units: ["bpm"]
+        },
+        %{
+          example: "1",
+          name: :speed_high_alert,
+          ref_fields: [event: "speed_high_alert"],
+          scale: [1000],
+          type: :uint32,
+          units: ["m/s"]
+        },
+        %{
+          example: "1",
+          name: :speed_low_alert,
+          ref_fields: [event: "speed_low_alert"],
+          scale: [1000],
+          type: :uint32,
+          units: ["m/s"]
+        },
+        %{
+          example: "1",
+          name: :cad_high_alert,
+          ref_fields: [event: "cad_high_alert"],
+          type: :uint16,
+          units: ["rpm"]
+        },
+        %{
+          example: "1",
+          name: :cad_low_alert,
+          ref_fields: [event: "cad_low_alert"],
+          type: :uint16,
+          units: ["rpm"]
+        },
+        %{
+          example: "1",
+          name: :power_high_alert,
+          ref_fields: [event: "power_high_alert"],
+          type: :uint16,
+          units: ["watts"]
+        },
+        %{
+          example: "1",
+          name: :power_low_alert,
+          ref_fields: [event: "power_low_alert"],
+          type: :uint16,
+          units: ["watts"]
+        },
+        %{
+          example: "1",
+          name: :time_duration_alert,
+          ref_fields: [event: "time_duration_alert"],
+          scale: [1000],
+          type: :uint32,
+          units: ["s"]
+        },
+        %{
+          example: "1",
+          name: :distance_duration_alert,
+          ref_fields: [event: "distance_duration_alert"],
+          scale: ~c"d",
+          type: :uint32,
+          units: ["m"]
+        },
+        %{
+          example: "1",
+          name: :calorie_duration_alert,
+          ref_fields: [event: "calorie_duration_alert"],
+          type: :uint32,
+          units: ["calories"]
+        },
+        %{
+          example: "1",
+          name: :fitness_equipment_state,
+          ref_fields: [event: "fitness_equipment"],
+          type: :fitness_equipment_state
+        },
+        %{
+          bits: [16, 16],
+          components: [:score, :opponent_score],
+          example: "1",
+          name: :sport_point,
+          ref_fields: [event: "sport_point"],
+          scale: [1, 1],
+          type: :uint32
+        },
+        %{
+          bits: ~c"\b\b\b\b",
+          components: [:rear_gear_num, :rear_gear, :front_gear_num, :front_gear],
+          example: "1",
+          name: :gear_change_data,
+          ref_fields: [event: "front_gear_change", event: "rear_gear_change"],
+          scale: [1, 1, 1, 1],
+          type: :uint32
+        },
+        %{
+          comment: "Indicates the rider position value.",
+          name: :rider_position,
+          ref_fields: [event: "rider_position_change"],
+          type: :rider_position_type
+        },
+        %{name: :comm_timeout, ref_fields: [event: "comm_timeout"], type: :comm_timeout_type},
+        %{name: :dive_alert, ref_fields: [event: "dive_alert"], type: :dive_alert},
+        %{
+          name: :auto_activity_detect_duration,
+          ref_fields: [event: "auto_activity_detect"],
+          type: :uint16,
+          units: ["min"]
+        },
         %{
           bits: ~c"\b\b\b\b",
           comment:
@@ -2305,149 +2447,7 @@ defmodule ExtFit.Profile.Messages do
           ref_fields: [event: "radar_threat_alert"],
           scale: [1, 1, 10, 10],
           type: :uint32
-        },
-        %{
-          name: :auto_activity_detect_duration,
-          ref_fields: [event: "auto_activity_detect"],
-          type: :uint16,
-          units: ["min"]
-        },
-        %{name: :dive_alert, ref_fields: [event: "dive_alert"], type: :dive_alert},
-        %{name: :comm_timeout, ref_fields: [event: "comm_timeout"], type: :comm_timeout_type},
-        %{
-          comment: "Indicates the rider position value.",
-          name: :rider_position,
-          ref_fields: [event: "rider_position_change"],
-          type: :rider_position_type
-        },
-        %{
-          bits: ~c"\b\b\b\b",
-          components: [:rear_gear_num, :rear_gear, :front_gear_num, :front_gear],
-          example: "1",
-          name: :gear_change_data,
-          ref_fields: [event: "front_gear_change", event: "rear_gear_change"],
-          scale: [1, 1, 1, 1],
-          type: :uint32
-        },
-        %{
-          bits: [16, 16],
-          components: [:score, :opponent_score],
-          example: "1",
-          name: :sport_point,
-          ref_fields: [event: "sport_point"],
-          scale: [1, 1],
-          type: :uint32
-        },
-        %{
-          example: "1",
-          name: :fitness_equipment_state,
-          ref_fields: [event: "fitness_equipment"],
-          type: :fitness_equipment_state
-        },
-        %{
-          example: "1",
-          name: :calorie_duration_alert,
-          ref_fields: [event: "calorie_duration_alert"],
-          type: :uint32,
-          units: ["calories"]
-        },
-        %{
-          example: "1",
-          name: :distance_duration_alert,
-          ref_fields: [event: "distance_duration_alert"],
-          scale: ~c"d",
-          type: :uint32,
-          units: ["m"]
-        },
-        %{
-          example: "1",
-          name: :time_duration_alert,
-          ref_fields: [event: "time_duration_alert"],
-          scale: [1000],
-          type: :uint32,
-          units: ["s"]
-        },
-        %{
-          example: "1",
-          name: :power_low_alert,
-          ref_fields: [event: "power_low_alert"],
-          type: :uint16,
-          units: ["watts"]
-        },
-        %{
-          example: "1",
-          name: :power_high_alert,
-          ref_fields: [event: "power_high_alert"],
-          type: :uint16,
-          units: ["watts"]
-        },
-        %{
-          example: "1",
-          name: :cad_low_alert,
-          ref_fields: [event: "cad_low_alert"],
-          type: :uint16,
-          units: ["rpm"]
-        },
-        %{
-          example: "1",
-          name: :cad_high_alert,
-          ref_fields: [event: "cad_high_alert"],
-          type: :uint16,
-          units: ["rpm"]
-        },
-        %{
-          example: "1",
-          name: :speed_low_alert,
-          ref_fields: [event: "speed_low_alert"],
-          scale: [1000],
-          type: :uint32,
-          units: ["m/s"]
-        },
-        %{
-          example: "1",
-          name: :speed_high_alert,
-          ref_fields: [event: "speed_high_alert"],
-          scale: [1000],
-          type: :uint32,
-          units: ["m/s"]
-        },
-        %{
-          example: "1",
-          name: :hr_low_alert,
-          ref_fields: [event: "hr_low_alert"],
-          type: :uint8,
-          units: ["bpm"]
-        },
-        %{
-          example: "1",
-          name: :hr_high_alert,
-          ref_fields: [event: "hr_high_alert"],
-          type: :uint8,
-          units: ["bpm"]
-        },
-        %{
-          example: "1",
-          name: :virtual_partner_speed,
-          ref_fields: [event: "virtual_partner_pace"],
-          scale: [1000],
-          type: :uint16,
-          units: ["m/s"]
-        },
-        %{
-          example: "1",
-          name: :battery_level,
-          ref_fields: [event: "battery"],
-          scale: [1000],
-          type: :uint16,
-          units: ["V"]
-        },
-        %{
-          example: "1",
-          name: :course_point_index,
-          ref_fields: [event: "course_point"],
-          type: :message_index
-        },
-        %{example: "1", name: :timer_trigger, ref_fields: [event: "timer"], type: :timer_trigger}
+        }
       ]
     )
 
@@ -2536,22 +2536,22 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
-          example: "1",
-          name: :local_device_type,
-          ref_fields: [source_type: "local"],
-          type: :local_device_type
+          name: :ble_device_type,
+          ref_fields: [source_type: "bluetooth_low_energy"],
+          type: :ble_device_type
         },
-        %{example: "1", name: :ant_device_type, ref_fields: [source_type: "ant"], type: :uint8},
         %{
           example: "1",
           name: :antplus_device_type,
           ref_fields: [source_type: "antplus"],
           type: :antplus_device_type
         },
+        %{example: "1", name: :ant_device_type, ref_fields: [source_type: "ant"], type: :uint8},
         %{
-          name: :ble_device_type,
-          ref_fields: [source_type: "bluetooth_low_energy"],
-          type: :ble_device_type
+          example: "1",
+          name: :local_device_type,
+          ref_fields: [source_type: "local"],
+          type: :local_device_type
         }
       ]
     )
@@ -2563,6 +2563,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        },
+        %{
           example: "1",
           name: :garmin_product,
           ref_fields: [
@@ -2572,11 +2577,6 @@ defmodule ExtFit.Profile.Messages do
             manufacturer: "tacx"
           ],
           type: :garmin_product
-        },
-        %{
-          name: :favero_product,
-          ref_fields: [manufacturer: "favero_electronics"],
-          type: :favero_product
         }
       ]
     )
@@ -2633,6 +2633,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        },
+        %{
           example: "1",
           name: :garmin_product,
           ref_fields: [
@@ -2642,11 +2647,6 @@ defmodule ExtFit.Profile.Messages do
             manufacturer: "tacx"
           ],
           type: :garmin_product
-        },
-        %{
-          name: :favero_product,
-          ref_fields: [manufacturer: "favero_electronics"],
-          type: :favero_product
         }
       ]
     )
@@ -2980,18 +2980,18 @@ defmodule ExtFit.Profile.Messages do
       comment: "Calibration factor used to convert from raw ADC value to degrees, g, etc.",
       subfields: [
         %{
-          comment: "Gyro calibration factor",
-          name: :gyro_cal_factor,
-          ref_fields: [sensor_type: "gyroscope"],
-          type: :uint32,
-          units: ["deg/s"]
-        },
-        %{
           comment: "Accelerometer calibration factor",
           name: :accel_cal_factor,
           ref_fields: [sensor_type: "accelerometer"],
           type: :uint32,
           units: ["g"]
+        },
+        %{
+          comment: "Gyro calibration factor",
+          name: :gyro_cal_factor,
+          ref_fields: [sensor_type: "gyroscope"],
+          type: :uint32,
+          units: ["deg/s"]
         }
       ]
     )
@@ -3308,18 +3308,11 @@ defmodule ExtFit.Profile.Messages do
       scale: [128],
       subfields: [
         %{
-          comment: "average pushes per minute in a split",
-          name: :avg_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint16,
-          units: ["pushes/min"]
-        },
-        %{
-          name: :avg_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :avg_running_cadence,
+          ref_fields: [sport: "running"],
           scale: [128],
           type: :uint16,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           name: :avg_swimming_cadence,
@@ -3329,11 +3322,18 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes/min"]
         },
         %{
-          name: :avg_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           scale: [128],
           type: :uint16,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "average pushes per minute in a split",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -3343,18 +3343,11 @@ defmodule ExtFit.Profile.Messages do
       scale: [128],
       subfields: [
         %{
-          comment: "max pushes per minute in a split",
-          name: :max_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint16,
-          units: ["pushes/min"]
-        },
-        %{
-          name: :max_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :max_running_cadence,
+          ref_fields: [sport: "running"],
           scale: [128],
           type: :uint16,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           name: :max_swimming_cadence,
@@ -3364,11 +3357,18 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes/min"]
         },
         %{
-          name: :max_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           scale: [128],
           type: :uint16,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "max pushes per minute in a split",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -3377,18 +3377,10 @@ defmodule ExtFit.Profile.Messages do
     field(31, :total_cycles, :uint32,
       subfields: [
         %{
-          comment: "total number of pushes in a split",
-          name: :total_pushes,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          name: :total_strides,
+          ref_fields: [sport: "running", sport: "walking"],
           type: :uint32,
-          units: ["pushes"]
-        },
-        %{
-          comment: "total reps in a split round",
-          name: :total_reps,
-          ref_fields: [sport: "hiit"],
-          type: :uint32,
-          units: ["reps"]
+          units: ["strides"]
         },
         %{
           name: :total_strokes,
@@ -3402,10 +3394,18 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes"]
         },
         %{
-          name: :total_strides,
-          ref_fields: [sport: "running", sport: "walking"],
+          comment: "total reps in a split round",
+          name: :total_reps,
+          ref_fields: [sport: "hiit"],
           type: :uint32,
-          units: ["strides"]
+          units: ["reps"]
+        },
+        %{
+          comment: "total number of pushes in a split",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint32,
+          units: ["pushes"]
         }
       ],
       units: ["cycles"]
@@ -3522,49 +3522,9 @@ defmodule ExtFit.Profile.Messages do
     field(70, :climb_grade_value, :uint32,
       subfields: [
         %{
-          name: :climb_grade_dankyu,
-          ref_fields: [climb_grading_scale: "dankyu"],
-          type: :dankyu_grading_scale
-        },
-        %{
-          name: :climb_grade_font,
-          ref_fields: [climb_grading_scale: "font"],
-          type: :font_grading_scale
-        },
-        %{
-          name: :climb_grade_vermin,
-          ref_fields: [climb_grading_scale: "vermin"],
-          type: :vermin_grading_scale
-        },
-        %{
-          name: :climb_grade_saxon,
-          ref_fields: [climb_grading_scale: "saxon"],
-          type: :saxon_grading_scale
-        },
-        %{
-          name: :climb_grade_brazilian,
-          ref_fields: [climb_grading_scale: "brazilian"],
-          type: :brazilian_grading_scale
-        },
-        %{
-          name: :climb_grade_ewbank,
-          ref_fields: [climb_grading_scale: "ewbank"],
-          type: :ewbank_grading_scale
-        },
-        %{
-          name: :climb_grade_british_technical,
-          ref_fields: [climb_grading_scale: "british_technical"],
-          type: :british_technical_grading_scale
-        },
-        %{
-          name: :climb_grade_british_adjectival,
-          ref_fields: [climb_grading_scale: "british_adjectival"],
-          type: :british_adjectival_grading_scale
-        },
-        %{
-          name: :climb_grade_french,
-          ref_fields: [climb_grading_scale: "french"],
-          type: :french_grading_scale
+          name: :climb_grade_yds,
+          ref_fields: [climb_grading_scale: "yds"],
+          type: :yds_grading_scale
         },
         %{
           name: :climb_grade_uiaa,
@@ -3572,9 +3532,49 @@ defmodule ExtFit.Profile.Messages do
           type: :uiaa_grading_scale
         },
         %{
-          name: :climb_grade_yds,
-          ref_fields: [climb_grading_scale: "yds"],
-          type: :yds_grading_scale
+          name: :climb_grade_french,
+          ref_fields: [climb_grading_scale: "french"],
+          type: :french_grading_scale
+        },
+        %{
+          name: :climb_grade_british_adjectival,
+          ref_fields: [climb_grading_scale: "british_adjectival"],
+          type: :british_adjectival_grading_scale
+        },
+        %{
+          name: :climb_grade_british_technical,
+          ref_fields: [climb_grading_scale: "british_technical"],
+          type: :british_technical_grading_scale
+        },
+        %{
+          name: :climb_grade_ewbank,
+          ref_fields: [climb_grading_scale: "ewbank"],
+          type: :ewbank_grading_scale
+        },
+        %{
+          name: :climb_grade_brazilian,
+          ref_fields: [climb_grading_scale: "brazilian"],
+          type: :brazilian_grading_scale
+        },
+        %{
+          name: :climb_grade_saxon,
+          ref_fields: [climb_grading_scale: "saxon"],
+          type: :saxon_grading_scale
+        },
+        %{
+          name: :climb_grade_vermin,
+          ref_fields: [climb_grading_scale: "vermin"],
+          type: :vermin_grading_scale
+        },
+        %{
+          name: :climb_grade_font,
+          ref_fields: [climb_grading_scale: "font"],
+          type: :font_grading_scale
+        },
+        %{
+          name: :climb_grade_dankyu,
+          ref_fields: [climb_grading_scale: "dankyu"],
+          type: :dankyu_grading_scale
         }
       ]
     )
@@ -3611,18 +3611,11 @@ defmodule ExtFit.Profile.Messages do
       scale: [128],
       subfields: [
         %{
-          comment: "min pushes per minute in a split",
-          name: :min_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint16,
-          units: ["pushes/min"]
-        },
-        %{
-          name: :min_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :min_running_cadence,
+          ref_fields: [sport: "running"],
           scale: [128],
           type: :uint16,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           name: :min_swimming_cadence,
@@ -3632,11 +3625,18 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes/min"]
         },
         %{
-          name: :min_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :min_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           scale: [128],
           type: :uint16,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "min pushes per minute in a split",
+          name: :min_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -3700,18 +3700,11 @@ defmodule ExtFit.Profile.Messages do
       scale: [128],
       subfields: [
         %{
-          comment: "average pushes per minute in all splits of the type",
-          name: :avg_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint16,
-          units: ["pushes/min"]
-        },
-        %{
-          name: :avg_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :avg_running_cadence,
+          ref_fields: [sport: "running"],
           scale: [128],
           type: :uint16,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           name: :avg_swimming_cadence,
@@ -3721,11 +3714,18 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes/min"]
         },
         %{
-          name: :avg_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           scale: [128],
           type: :uint16,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "average pushes per minute in all splits of the type",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -3735,18 +3735,11 @@ defmodule ExtFit.Profile.Messages do
       scale: [128],
       subfields: [
         %{
-          comment: "max pushes per minute in all splits of the type",
-          name: :max_push_cadence,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
-          type: :uint16,
-          units: ["pushes/min"]
-        },
-        %{
-          name: :max_paddlesport_cadence,
-          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          name: :max_running_cadence,
+          ref_fields: [sport: "running"],
           scale: [128],
           type: :uint16,
-          units: ["strokes/min"]
+          units: ["strides/min"]
         },
         %{
           name: :max_swimming_cadence,
@@ -3756,11 +3749,18 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes/min"]
         },
         %{
-          name: :max_running_cadence,
-          ref_fields: [sport: "running"],
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
           scale: [128],
           type: :uint16,
-          units: ["strides/min"]
+          units: ["strokes/min"]
+        },
+        %{
+          comment: "max pushes per minute in all splits of the type",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
         }
       ],
       units: ["rpm"]
@@ -3769,18 +3769,10 @@ defmodule ExtFit.Profile.Messages do
     field(16, :total_cycles, :uint32,
       subfields: [
         %{
-          comment: "total number of pushes in all splits of the type",
-          name: :total_pushes,
-          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          name: :total_strides,
+          ref_fields: [sport: "running", sport: "walking"],
           type: :uint32,
-          units: ["pushes"]
-        },
-        %{
-          comment: "total reps in all splits",
-          name: :total_reps,
-          ref_fields: [sport: "hiit"],
-          type: :uint32,
-          units: ["reps"]
+          units: ["strides"]
         },
         %{
           name: :total_strokes,
@@ -3794,10 +3786,18 @@ defmodule ExtFit.Profile.Messages do
           units: ["strokes"]
         },
         %{
-          name: :total_strides,
-          ref_fields: [sport: "running", sport: "walking"],
+          comment: "total reps in all splits",
+          name: :total_reps,
+          ref_fields: [sport: "hiit"],
           type: :uint32,
-          units: ["strides"]
+          units: ["reps"]
+        },
+        %{
+          comment: "total number of pushes in all splits of the type",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint32,
+          units: ["pushes"]
         }
       ],
       units: ["cycles"]
@@ -3899,49 +3899,9 @@ defmodule ExtFit.Profile.Messages do
     field(55, :climb_max_grade_value, :uint32,
       subfields: [
         %{
-          name: :climb_max_grade_dankyu,
-          ref_fields: [climb_grading_scale: "dankyu"],
-          type: :dankyu_grading_scale
-        },
-        %{
-          name: :climb_max_grade_font,
-          ref_fields: [climb_grading_scale: "font"],
-          type: :font_grading_scale
-        },
-        %{
-          name: :climb_max_grade_vermin,
-          ref_fields: [climb_grading_scale: "vermin"],
-          type: :vermin_grading_scale
-        },
-        %{
-          name: :climb_max_grade_saxon,
-          ref_fields: [climb_grading_scale: "saxon"],
-          type: :saxon_grading_scale
-        },
-        %{
-          name: :climb_max_grade_brazilian,
-          ref_fields: [climb_grading_scale: "brazilian"],
-          type: :brazilian_grading_scale
-        },
-        %{
-          name: :climb_max_grade_ewbank,
-          ref_fields: [climb_grading_scale: "ewbank"],
-          type: :ewbank_grading_scale
-        },
-        %{
-          name: :climb_max_grade_british_technical,
-          ref_fields: [climb_grading_scale: "british_technical"],
-          type: :british_technical_grading_scale
-        },
-        %{
-          name: :climb_max_grade_british_adjectival,
-          ref_fields: [climb_grading_scale: "british_adjectival"],
-          type: :british_adjectival_grading_scale
-        },
-        %{
-          name: :climb_max_grade_french,
-          ref_fields: [climb_grading_scale: "french"],
-          type: :french_grading_scale
+          name: :climb_max_grade_yds,
+          ref_fields: [climb_grading_scale: "yds"],
+          type: :yds_grading_scale
         },
         %{
           name: :climb_max_grade_uiaa,
@@ -3949,9 +3909,49 @@ defmodule ExtFit.Profile.Messages do
           type: :uiaa_grading_scale
         },
         %{
-          name: :climb_max_grade_yds,
-          ref_fields: [climb_grading_scale: "yds"],
-          type: :yds_grading_scale
+          name: :climb_max_grade_french,
+          ref_fields: [climb_grading_scale: "french"],
+          type: :french_grading_scale
+        },
+        %{
+          name: :climb_max_grade_british_adjectival,
+          ref_fields: [climb_grading_scale: "british_adjectival"],
+          type: :british_adjectival_grading_scale
+        },
+        %{
+          name: :climb_max_grade_british_technical,
+          ref_fields: [climb_grading_scale: "british_technical"],
+          type: :british_technical_grading_scale
+        },
+        %{
+          name: :climb_max_grade_ewbank,
+          ref_fields: [climb_grading_scale: "ewbank"],
+          type: :ewbank_grading_scale
+        },
+        %{
+          name: :climb_max_grade_brazilian,
+          ref_fields: [climb_grading_scale: "brazilian"],
+          type: :brazilian_grading_scale
+        },
+        %{
+          name: :climb_max_grade_saxon,
+          ref_fields: [climb_grading_scale: "saxon"],
+          type: :saxon_grading_scale
+        },
+        %{
+          name: :climb_max_grade_vermin,
+          ref_fields: [climb_grading_scale: "vermin"],
+          type: :vermin_grading_scale
+        },
+        %{
+          name: :climb_max_grade_font,
+          ref_fields: [climb_grading_scale: "font"],
+          type: :font_grading_scale
+        },
+        %{
+          name: :climb_max_grade_dankyu,
+          ref_fields: [climb_grading_scale: "dankyu"],
+          type: :dankyu_grading_scale
         }
       ]
     )
@@ -4554,13 +4554,35 @@ defmodule ExtFit.Profile.Messages do
     field(2, :duration_value, :uint32,
       example: "1",
       subfields: [
-        %{example: "1", name: :duration_reps, ref_fields: [duration_type: "reps"], type: :uint32},
         %{
           example: "1",
-          name: :duration_power,
-          ref_fields: [duration_type: "power_less_than", duration_type: "power_greater_than"],
-          type: :workout_power,
-          units: ["% or watts"]
+          name: :duration_time,
+          ref_fields: [duration_type: "time", duration_type: "repetition_time"],
+          scale: [1000],
+          type: :uint32,
+          units: ["s"]
+        },
+        %{
+          example: "1",
+          name: :duration_distance,
+          ref_fields: [duration_type: "distance"],
+          scale: ~c"d",
+          type: :uint32,
+          units: ["m"]
+        },
+        %{
+          example: "1",
+          name: :duration_hr,
+          ref_fields: [duration_type: "hr_less_than", duration_type: "hr_greater_than"],
+          type: :workout_hr,
+          units: ["% or bpm"]
+        },
+        %{
+          example: "1",
+          name: :duration_calories,
+          ref_fields: [duration_type: "calories"],
+          type: :uint32,
+          units: ["calories"]
         },
         %{
           comment:
@@ -4581,34 +4603,12 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :duration_calories,
-          ref_fields: [duration_type: "calories"],
-          type: :uint32,
-          units: ["calories"]
+          name: :duration_power,
+          ref_fields: [duration_type: "power_less_than", duration_type: "power_greater_than"],
+          type: :workout_power,
+          units: ["% or watts"]
         },
-        %{
-          example: "1",
-          name: :duration_hr,
-          ref_fields: [duration_type: "hr_less_than", duration_type: "hr_greater_than"],
-          type: :workout_hr,
-          units: ["% or bpm"]
-        },
-        %{
-          example: "1",
-          name: :duration_distance,
-          ref_fields: [duration_type: "distance"],
-          scale: ~c"d",
-          type: :uint32,
-          units: ["m"]
-        },
-        %{
-          example: "1",
-          name: :duration_time,
-          ref_fields: [duration_type: "time", duration_type: "repetition_time"],
-          scale: [1000],
-          type: :uint32,
-          units: ["s"]
-        }
+        %{example: "1", name: :duration_reps, ref_fields: [duration_type: "reps"], type: :uint32}
       ]
     )
 
@@ -4618,20 +4618,62 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          comment: "speed zone (1-10);Custom =0;",
           example: "1",
-          name: :target_stroke_type,
-          ref_fields: [target_type: "swim_stroke"],
-          type: :swim_stroke
+          name: :target_speed_zone,
+          ref_fields: [target_type: "speed"],
+          type: :uint32
+        },
+        %{
+          comment: "hr zone (1-5);Custom =0;",
+          example: "1",
+          name: :target_hr_zone,
+          ref_fields: [target_type: "heart_rate"],
+          type: :uint32
+        },
+        %{
+          comment: "Zone (1-?); Custom = 0;",
+          example: "1",
+          name: :target_cadence_zone,
+          ref_fields: [target_type: "cadence"],
+          type: :uint32
+        },
+        %{
+          comment: "Power Zone ( 1-7); Custom = 0;",
+          example: "1",
+          name: :target_power_zone,
+          ref_fields: [target_type: "power"],
+          type: :uint32
+        },
+        %{
+          comment: "# of repetitions",
+          example: "1",
+          name: :repeat_steps,
+          ref_fields: [duration_type: "repeat_until_steps_cmplt"],
+          type: :uint32
         },
         %{
           example: "1",
-          name: :repeat_power,
-          ref_fields: [
-            duration_type: "repeat_until_power_less_than",
-            duration_type: "repeat_until_power_greater_than"
-          ],
-          type: :workout_power,
-          units: ["% or watts"]
+          name: :repeat_time,
+          ref_fields: [duration_type: "repeat_until_time"],
+          scale: [1000],
+          type: :uint32,
+          units: ["s"]
+        },
+        %{
+          example: "1",
+          name: :repeat_distance,
+          ref_fields: [duration_type: "repeat_until_distance"],
+          scale: ~c"d",
+          type: :uint32,
+          units: ["m"]
+        },
+        %{
+          example: "1",
+          name: :repeat_calories,
+          ref_fields: [duration_type: "repeat_until_calories"],
+          type: :uint32,
+          units: ["calories"]
         },
         %{
           example: "1",
@@ -4645,61 +4687,19 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :repeat_calories,
-          ref_fields: [duration_type: "repeat_until_calories"],
-          type: :uint32,
-          units: ["calories"]
+          name: :repeat_power,
+          ref_fields: [
+            duration_type: "repeat_until_power_less_than",
+            duration_type: "repeat_until_power_greater_than"
+          ],
+          type: :workout_power,
+          units: ["% or watts"]
         },
         %{
           example: "1",
-          name: :repeat_distance,
-          ref_fields: [duration_type: "repeat_until_distance"],
-          scale: ~c"d",
-          type: :uint32,
-          units: ["m"]
-        },
-        %{
-          example: "1",
-          name: :repeat_time,
-          ref_fields: [duration_type: "repeat_until_time"],
-          scale: [1000],
-          type: :uint32,
-          units: ["s"]
-        },
-        %{
-          comment: "# of repetitions",
-          example: "1",
-          name: :repeat_steps,
-          ref_fields: [duration_type: "repeat_until_steps_cmplt"],
-          type: :uint32
-        },
-        %{
-          comment: "Power Zone ( 1-7); Custom = 0;",
-          example: "1",
-          name: :target_power_zone,
-          ref_fields: [target_type: "power"],
-          type: :uint32
-        },
-        %{
-          comment: "Zone (1-?); Custom = 0;",
-          example: "1",
-          name: :target_cadence_zone,
-          ref_fields: [target_type: "cadence"],
-          type: :uint32
-        },
-        %{
-          comment: "hr zone (1-5);Custom =0;",
-          example: "1",
-          name: :target_hr_zone,
-          ref_fields: [target_type: "heart_rate"],
-          type: :uint32
-        },
-        %{
-          comment: "speed zone (1-10);Custom =0;",
-          example: "1",
-          name: :target_speed_zone,
-          ref_fields: [target_type: "speed"],
-          type: :uint32
+          name: :target_stroke_type,
+          ref_fields: [target_type: "swim_stroke"],
+          type: :swim_stroke
         }
       ]
     )
@@ -4709,17 +4709,11 @@ defmodule ExtFit.Profile.Messages do
       subfields: [
         %{
           example: "1",
-          name: :custom_target_power_low,
-          ref_fields: [target_type: "power"],
-          type: :workout_power,
-          units: ["% or watts"]
-        },
-        %{
-          example: "1",
-          name: :custom_target_cadence_low,
-          ref_fields: [target_type: "cadence"],
+          name: :custom_target_speed_low,
+          ref_fields: [target_type: "speed"],
+          scale: [1000],
           type: :uint32,
-          units: ["rpm"]
+          units: ["m/s"]
         },
         %{
           example: "1",
@@ -4730,11 +4724,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :custom_target_speed_low,
-          ref_fields: [target_type: "speed"],
-          scale: [1000],
+          name: :custom_target_cadence_low,
+          ref_fields: [target_type: "cadence"],
           type: :uint32,
-          units: ["m/s"]
+          units: ["rpm"]
+        },
+        %{
+          example: "1",
+          name: :custom_target_power_low,
+          ref_fields: [target_type: "power"],
+          type: :workout_power,
+          units: ["% or watts"]
         }
       ]
     )
@@ -4744,17 +4744,11 @@ defmodule ExtFit.Profile.Messages do
       subfields: [
         %{
           example: "1",
-          name: :custom_target_power_high,
-          ref_fields: [target_type: "power"],
-          type: :workout_power,
-          units: ["% or watts"]
-        },
-        %{
-          example: "1",
-          name: :custom_target_cadence_high,
-          ref_fields: [target_type: "cadence"],
+          name: :custom_target_speed_high,
+          ref_fields: [target_type: "speed"],
+          scale: [1000],
           type: :uint32,
-          units: ["rpm"]
+          units: ["m/s"]
         },
         %{
           example: "1",
@@ -4765,11 +4759,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :custom_target_speed_high,
-          ref_fields: [target_type: "speed"],
-          scale: [1000],
+          name: :custom_target_cadence_high,
+          ref_fields: [target_type: "cadence"],
           type: :uint32,
-          units: ["m/s"]
+          units: ["rpm"]
+        },
+        %{
+          example: "1",
+          name: :custom_target_power_high,
+          ref_fields: [target_type: "power"],
+          type: :workout_power,
+          units: ["% or watts"]
         }
       ]
     )
@@ -4787,23 +4787,10 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          comment: "speed zone (1-10);Custom =0;",
           example: "1",
-          name: :secondary_target_stroke_type,
-          ref_fields: [secondary_target_type: "swim_stroke"],
-          type: :swim_stroke
-        },
-        %{
-          comment: "Power Zone ( 1-7); Custom = 0;",
-          example: "1",
-          name: :secondary_target_power_zone,
-          ref_fields: [secondary_target_type: "power"],
-          type: :uint32
-        },
-        %{
-          comment: "Zone (1-?); Custom = 0;",
-          example: "1",
-          name: :secondary_target_cadence_zone,
-          ref_fields: [secondary_target_type: "cadence"],
+          name: :secondary_target_speed_zone,
+          ref_fields: [secondary_target_type: "speed"],
           type: :uint32
         },
         %{
@@ -4814,11 +4801,24 @@ defmodule ExtFit.Profile.Messages do
           type: :uint32
         },
         %{
-          comment: "speed zone (1-10);Custom =0;",
+          comment: "Zone (1-?); Custom = 0;",
           example: "1",
-          name: :secondary_target_speed_zone,
-          ref_fields: [secondary_target_type: "speed"],
+          name: :secondary_target_cadence_zone,
+          ref_fields: [secondary_target_type: "cadence"],
           type: :uint32
+        },
+        %{
+          comment: "Power Zone ( 1-7); Custom = 0;",
+          example: "1",
+          name: :secondary_target_power_zone,
+          ref_fields: [secondary_target_type: "power"],
+          type: :uint32
+        },
+        %{
+          example: "1",
+          name: :secondary_target_stroke_type,
+          ref_fields: [secondary_target_type: "swim_stroke"],
+          type: :swim_stroke
         }
       ]
     )
@@ -4828,17 +4828,11 @@ defmodule ExtFit.Profile.Messages do
       subfields: [
         %{
           example: "1",
-          name: :secondary_custom_target_power_low,
-          ref_fields: [secondary_target_type: "power"],
-          type: :workout_power,
-          units: ["% or watts"]
-        },
-        %{
-          example: "1",
-          name: :secondary_custom_target_cadence_low,
-          ref_fields: [secondary_target_type: "cadence"],
+          name: :secondary_custom_target_speed_low,
+          ref_fields: [secondary_target_type: "speed"],
+          scale: [1000],
           type: :uint32,
-          units: ["rpm"]
+          units: ["m/s"]
         },
         %{
           example: "1",
@@ -4849,11 +4843,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :secondary_custom_target_speed_low,
-          ref_fields: [secondary_target_type: "speed"],
-          scale: [1000],
+          name: :secondary_custom_target_cadence_low,
+          ref_fields: [secondary_target_type: "cadence"],
           type: :uint32,
-          units: ["m/s"]
+          units: ["rpm"]
+        },
+        %{
+          example: "1",
+          name: :secondary_custom_target_power_low,
+          ref_fields: [secondary_target_type: "power"],
+          type: :workout_power,
+          units: ["% or watts"]
         }
       ]
     )
@@ -4863,17 +4863,11 @@ defmodule ExtFit.Profile.Messages do
       subfields: [
         %{
           example: "1",
-          name: :secondary_custom_target_power_high,
-          ref_fields: [secondary_target_type: "power"],
-          type: :workout_power,
-          units: ["% or watts"]
-        },
-        %{
-          example: "1",
-          name: :secondary_custom_target_cadence_high,
-          ref_fields: [secondary_target_type: "cadence"],
+          name: :secondary_custom_target_speed_high,
+          ref_fields: [secondary_target_type: "speed"],
+          scale: [1000],
           type: :uint32,
-          units: ["rpm"]
+          units: ["m/s"]
         },
         %{
           example: "1",
@@ -4884,11 +4878,17 @@ defmodule ExtFit.Profile.Messages do
         },
         %{
           example: "1",
-          name: :secondary_custom_target_speed_high,
-          ref_fields: [secondary_target_type: "speed"],
-          scale: [1000],
+          name: :secondary_custom_target_cadence_high,
+          ref_fields: [secondary_target_type: "cadence"],
           type: :uint32,
-          units: ["m/s"]
+          units: ["rpm"]
+        },
+        %{
+          example: "1",
+          name: :secondary_custom_target_power_high,
+          ref_fields: [secondary_target_type: "power"],
+          type: :workout_power,
+          units: ["% or watts"]
         }
       ]
     )
@@ -4912,6 +4912,11 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          name: :favero_product,
+          ref_fields: [manufacturer: "favero_electronics"],
+          type: :favero_product
+        },
+        %{
           example: "1",
           name: :garmin_product,
           ref_fields: [
@@ -4921,11 +4926,6 @@ defmodule ExtFit.Profile.Messages do
             manufacturer: "tacx"
           ],
           type: :garmin_product
-        },
-        %{
-          name: :favero_product,
-          ref_fields: [manufacturer: "favero_electronics"],
-          type: :favero_product
         }
       ]
     )
@@ -5068,19 +5068,19 @@ defmodule ExtFit.Profile.Messages do
       scale: [2],
       subfields: [
         %{
+          name: :steps,
+          ref_fields: [activity_type: "walking", activity_type: "running"],
+          scale: [1],
+          type: :uint32,
+          units: ["steps"]
+        },
+        %{
           example: "1",
           name: :strokes,
           ref_fields: [activity_type: "cycling", activity_type: "swimming"],
           scale: [2],
           type: :uint32,
           units: ["strokes"]
-        },
-        %{
-          name: :steps,
-          ref_fields: [activity_type: "walking", activity_type: "running"],
-          scale: [1],
-          type: :uint32,
-          units: ["steps"]
         }
       ],
       units: ["cycles"]
