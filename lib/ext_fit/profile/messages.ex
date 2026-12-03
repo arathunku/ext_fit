@@ -1,6 +1,6 @@
 defmodule ExtFit.Profile.Messages do
   use ExtFit.Profile, :messages
-  @version "21.126.00"
+  @version "21.222.00"
   @moduledoc "FIT Messages for profile from version: #{@version}"
   message(:file_id) do
     field(0, :type, :file, example: "1")
@@ -518,6 +518,18 @@ defmodule ExtFit.Profile.Messages do
     field(3, :fat_calories, :uint8, example: "1", scale: ~c"\n", units: ["kcal / min"])
   end
 
+  message(:training_settings) do
+    field(31, :target_distance, :uint32, example: "1", scale: ~c"d", units: ["m"])
+    field(32, :target_speed, :uint16, example: "1", scale: [1000], units: ["m/s"])
+    field(33, :target_time, :uint32, example: "1", units: ["s"])
+
+    field(153, :precise_target_speed, :uint32,
+      comment: "A more precise target speed field",
+      scale: [1_000_000],
+      units: ["m/s"]
+    )
+  end
+
   message(:dive_settings) do
     field(253, :timestamp, :date_time)
     field(254, :message_index, :message_index)
@@ -755,7 +767,7 @@ defmodule ExtFit.Profile.Messages do
       example: "1"
     )
 
-    field(253, :timestamp, :date_time, comment: "Sesson end time.", example: "1", units: ["s"])
+    field(253, :timestamp, :date_time, example: "1", units: ["s"])
     field(0, :event, :event, comment: "session", example: "1")
     field(1, :event_type, :event_type, comment: "stop", example: "1")
     field(2, :start_time, :date_time, example: "1")
@@ -784,6 +796,13 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          comment: "total number of pushes in a session",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint32,
+          units: ["pushes"]
+        },
+        %{
           example: "1",
           name: :total_strokes,
           ref_fields: [
@@ -801,6 +820,13 @@ defmodule ExtFit.Profile.Messages do
           ref_fields: [sport: "running", sport: "walking"],
           type: :uint32,
           units: ["strides"]
+        },
+        %{
+          example: "1",
+          name: :total_reps,
+          ref_fields: [sub_sport: "strength_training", sport: "hiit", sub_sport: "station"],
+          type: :uint32,
+          units: ["reps"]
         }
       ],
       units: ["cycles"]
@@ -839,6 +865,27 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          comment: "average pushes per minute in a session",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
+        },
+        %{
+          example: "1",
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
+        %{
+          example: "1",
+          name: :avg_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
+        %{
           example: "1",
           name: :avg_running_cadence,
           ref_fields: [sport: "running"],
@@ -852,6 +899,27 @@ defmodule ExtFit.Profile.Messages do
     field(19, :max_cadence, :uint8,
       example: "1",
       subfields: [
+        %{
+          comment: "max pushes per minute in a session",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
+        },
+        %{
+          example: "1",
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
+        %{
+          example: "1",
+          name: :max_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
         %{
           example: "1",
           name: :max_running_cadence,
@@ -996,6 +1064,15 @@ defmodule ExtFit.Profile.Messages do
       units: ["m"]
     )
 
+    field(78, :active_time, :uint32, example: "1", scale: [1000], units: ["s"])
+
+    field(79, :avg_strokes_per_length, :uint16,
+      example: "1",
+      scale: ~c"\n",
+      units: ["strokes/length"]
+    )
+
+    field(80, :avg_swolf, :uint16, example: "1")
     field(82, :player_score, :uint16, example: "1")
     field(83, :opponent_score, :uint16, example: "1")
     field(84, :opponent_name, :string, example: "1")
@@ -1088,6 +1165,9 @@ defmodule ExtFit.Profile.Messages do
     field(103, :avg_left_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
     field(104, :avg_right_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
     field(105, :avg_combined_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
+    field(106, :num_segment_laps, :uint16, example: "1")
+    field(107, :front_gear_shift_count, :uint16, example: "1")
+    field(108, :rear_gear_shift_count, :uint16, example: "1")
 
     field(110, :sport_profile_name, :string,
       comment: "Sport name from associated sport mesg",
@@ -1280,6 +1360,16 @@ defmodule ExtFit.Profile.Messages do
       units: ["Flow"]
     )
 
+    field(192, :workout_feel, :uint8,
+      comment:
+        "A 0-100 scale representing how a user felt while performing a workout. Low values are considered feeling bad, while high values are good."
+    )
+
+    field(193, :workout_rpe, :uint8,
+      comment:
+        "Common Borg CR10 / 0-10 RPE scale, multiplied 10x.. Aggregate score for all workouts in a single session."
+    )
+
     field(194, :avg_spo2, :uint8,
       comment: "Average SPO2 for the monitoring session",
       units: ["percent"]
@@ -1289,6 +1379,8 @@ defmodule ExtFit.Profile.Messages do
       comment: "Average stress for the monitoring session",
       units: ["percent"]
     )
+
+    field(196, :metabolic_calories, :uint16, units: ["kcal"])
 
     field(197, :sdrr_hrv, :uint8,
       comment:
@@ -1317,11 +1409,12 @@ defmodule ExtFit.Profile.Messages do
     field(208, :avg_core_temperature, :uint16, scale: ~c"d", units: ["C"])
     field(209, :min_core_temperature, :uint16, scale: ~c"d", units: ["C"])
     field(210, :max_core_temperature, :uint16, scale: ~c"d", units: ["C"])
+    field(211, :avg_grade_adjusted_speed, :uint32, scale: [1000], units: ["m/s"])
   end
 
   message(:lap) do
     field(254, :message_index, :message_index, example: "1")
-    field(253, :timestamp, :date_time, comment: "Lap end time.", example: "1", units: ["s"])
+    field(253, :timestamp, :date_time, example: "1", units: ["s"])
     field(0, :event, :event, example: "1")
     field(1, :event_type, :event_type, example: "1")
     field(2, :start_time, :date_time, example: "1")
@@ -1349,6 +1442,13 @@ defmodule ExtFit.Profile.Messages do
     field(10, :total_cycles, :uint32,
       example: "1",
       subfields: [
+        %{
+          comment: "total number of pushes in a lap",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint32,
+          units: ["pushes"]
+        },
         %{
           example: "1",
           name: :total_strokes,
@@ -1399,6 +1499,27 @@ defmodule ExtFit.Profile.Messages do
       example: "1",
       subfields: [
         %{
+          comment: "average pushes per minute in a lap",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
+        },
+        %{
+          example: "1",
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
+        %{
+          example: "1",
+          name: :avg_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
+        %{
           example: "1",
           name: :avg_running_cadence,
           ref_fields: [sport: "running"],
@@ -1412,6 +1533,27 @@ defmodule ExtFit.Profile.Messages do
     field(18, :max_cadence, :uint8,
       example: "1",
       subfields: [
+        %{
+          comment: "max pushes per minute in a lap",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint8,
+          units: ["pushes/min"]
+        },
+        %{
+          example: "1",
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
+        %{
+          example: "1",
+          name: :max_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          type: :uint8,
+          units: ["strokes/min"]
+        },
         %{
           example: "1",
           name: :max_running_cadence,
@@ -1436,6 +1578,30 @@ defmodule ExtFit.Profile.Messages do
     field(24, :lap_trigger, :lap_trigger, example: "1")
     field(25, :sport, :sport, example: "1")
     field(26, :event_group, :uint8, example: "1")
+
+    field(27, :nec_lat, :sint32,
+      comment: "North east corner latitude.",
+      example: "1",
+      units: ["semicircles"]
+    )
+
+    field(28, :nec_long, :sint32,
+      comment: "North east corner longitude.",
+      example: "1",
+      units: ["semicircles"]
+    )
+
+    field(29, :swc_lat, :sint32,
+      comment: "South west corner latitude.",
+      example: "1",
+      units: ["semicircles"]
+    )
+
+    field(30, :swc_long, :sint32,
+      comment: "South west corner latitude.",
+      example: "1",
+      units: ["semicircles"]
+    )
 
     field(32, :num_lengths, :uint16,
       comment: "# of lengths of swim pool",
@@ -1524,7 +1690,9 @@ defmodule ExtFit.Profile.Messages do
     )
 
     field(63, :min_heart_rate, :uint8, example: "1", units: ["bpm"])
+    field(70, :active_time, :uint32, example: "1", scale: [1000], units: ["s"])
     field(71, :wkt_step_index, :message_index, example: "1")
+    field(73, :avg_swolf, :uint16, example: "1")
     field(74, :opponent_score, :uint16, example: "1")
 
     field(75, :stroke_count, :uint16,
@@ -1616,11 +1784,19 @@ defmodule ExtFit.Profile.Messages do
       units: ["%"]
     )
 
+    field(90, :avg_strokes_per_length, :uint16,
+      example: "1",
+      scale: ~c"\n",
+      units: ["strokes / length"]
+    )
+
     field(91, :avg_left_torque_effectiveness, :uint8, scale: [2], units: ["percent"])
     field(92, :avg_right_torque_effectiveness, :uint8, scale: [2], units: ["percent"])
     field(93, :avg_left_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
     field(94, :avg_right_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
     field(95, :avg_combined_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
+    field(96, :front_gear_shift_count, :uint16, example: "1")
+    field(97, :rear_gear_shift_count, :uint16, example: "1")
 
     field(98, :time_standing, :uint32,
       comment: "Total time spent in the standing position",
@@ -1778,6 +1954,8 @@ defmodule ExtFit.Profile.Messages do
       units: ["Flow"]
     )
 
+    field(155, :metabolic_calories, :uint16, units: ["kcal"])
+
     field(156, :total_fractional_ascent, :uint8,
       comment: "fractional part of total_ascent",
       scale: ~c"d",
@@ -1793,6 +1971,7 @@ defmodule ExtFit.Profile.Messages do
     field(158, :avg_core_temperature, :uint16, scale: ~c"d", units: ["C"])
     field(159, :min_core_temperature, :uint16, scale: ~c"d", units: ["C"])
     field(160, :max_core_temperature, :uint16, scale: ~c"d", units: ["C"])
+    field(161, :avg_grade_adjusted_speed, :uint32, scale: [1000], units: ["m/s"])
   end
 
   message(:length) do
@@ -1839,6 +2018,8 @@ defmodule ExtFit.Profile.Messages do
       bits: ~c"\b",
       components: [:enhanced_max_respiration_rate]
     )
+
+    field(26, :metabolic_calories, :uint16, units: ["kcal"])
   end
 
   message(:record) do
@@ -2474,6 +2655,11 @@ defmodule ExtFit.Profile.Messages do
     field(4, :time_created, :date_time, example: "1")
   end
 
+  message(:battery) do
+    field(253, :timestamp, :date_time, example: "1")
+    field(2, :capacity, :uint8, example: "1", units: ["%"])
+  end
+
   message(:weather_conditions) do
     field(253, :timestamp, :date_time,
       comment: "time of update for current conditions, else forecast time",
@@ -2778,6 +2964,8 @@ defmodule ExtFit.Profile.Messages do
         "These are the raw ADC reading. The samples may span across seconds. A conversion will need to be done on this data once read.",
       units: ["Pa"]
     )
+
+    field(3, :enhanced_altitude, :uint32, array: true, offset: [500], scale: [5], units: ["m"])
   end
 
   message(:three_d_sensor_calibration) do
@@ -3090,14 +3278,23 @@ defmodule ExtFit.Profile.Messages do
 
   message(:split) do
     field(254, :message_index, :message_index)
+    field(253, :timestamp, :date_time, units: ["s"])
     field(0, :split_type, :split_type)
     field(1, :total_elapsed_time, :uint32, scale: [1000], units: ["s"])
     field(2, :total_timer_time, :uint32, scale: [1000], units: ["s"])
     field(3, :total_distance, :uint32, scale: ~c"d", units: ["m"])
     field(4, :avg_speed, :uint32, scale: [1000], units: ["m/s"])
     field(9, :start_time, :date_time)
+    field(11, :sport, :sport)
+    field(12, :sub_sport, :sub_sport)
     field(13, :total_ascent, :uint16, units: ["m"])
     field(14, :total_descent, :uint16, units: ["m"])
+    field(15, :avg_heart_rate, :uint8, units: ["bpm"])
+    field(16, :max_heart_rate, :uint8, units: ["bpm"])
+    field(17, :nec_lat, :sint32, comment: "North east corner latitude", units: ["semicircles"])
+    field(18, :nec_long, :sint32, comment: "North east corner longitude", units: ["semicircles"])
+    field(19, :swc_lat, :sint32, comment: "South west corner latitude", units: ["semicircles"])
+    field(20, :swc_long, :sint32, comment: "South west corner longitude", units: ["semicircles"])
     field(21, :start_position_lat, :sint32, units: ["semicircles"])
     field(22, :start_position_long, :sint32, units: ["semicircles"])
     field(23, :end_position_lat, :sint32, units: ["semicircles"])
@@ -3106,13 +3303,387 @@ defmodule ExtFit.Profile.Messages do
     field(26, :avg_vert_speed, :sint32, scale: [1000], units: ["m/s"])
     field(27, :end_time, :date_time)
     field(28, :total_calories, :uint32, units: ["kcal"])
+
+    field(29, :avg_cadence, :uint16,
+      scale: [128],
+      subfields: [
+        %{
+          comment: "average pushes per minute in a split",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
+        },
+        %{
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :avg_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :avg_running_cadence,
+          ref_fields: [sport: "running"],
+          scale: [128],
+          type: :uint16,
+          units: ["strides/min"]
+        }
+      ],
+      units: ["rpm"]
+    )
+
+    field(30, :max_cadence, :uint16,
+      scale: [128],
+      subfields: [
+        %{
+          comment: "max pushes per minute in a split",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
+        },
+        %{
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :max_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :max_running_cadence,
+          ref_fields: [sport: "running"],
+          scale: [128],
+          type: :uint16,
+          units: ["strides/min"]
+        }
+      ],
+      units: ["rpm"]
+    )
+
+    field(31, :total_cycles, :uint32,
+      subfields: [
+        %{
+          comment: "total number of pushes in a split",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint32,
+          units: ["pushes"]
+        },
+        %{
+          comment: "total reps in a split round",
+          name: :total_reps,
+          ref_fields: [sport: "hiit"],
+          type: :uint32,
+          units: ["reps"]
+        },
+        %{
+          name: :total_strokes,
+          ref_fields: [
+            sport: "cycling",
+            sport: "swimming",
+            sport: "rowing",
+            sport: "stand_up_paddleboarding"
+          ],
+          type: :uint32,
+          units: ["strokes"]
+        },
+        %{
+          name: :total_strides,
+          ref_fields: [sport: "running", sport: "walking"],
+          type: :uint32,
+          units: ["strides"]
+        }
+      ],
+      units: ["cycles"]
+    )
+
+    field(32, :avg_temperature, :sint8, units: ["C"])
+    field(33, :max_temperature, :sint8, units: ["C"])
+    field(34, :min_temperature, :sint8, units: ["C"])
+    field(35, :avg_vertical_oscillation, :uint16, scale: ~c"\n", units: ["mm"])
+    field(36, :avg_vertical_ratio, :uint16, scale: ~c"d", units: ["percent"])
+    field(37, :avg_stance_time, :uint16, scale: ~c"\n", units: ["ms"])
+    field(38, :avg_stance_time_balance, :uint16, scale: ~c"d", units: ["percent"])
+    field(39, :avg_step_length, :uint16, scale: ~c"\n", units: ["mm"])
+    field(40, :avg_power, :uint16, units: ["watts"])
+    field(41, :max_power, :uint16, units: ["watts"])
+    field(42, :normalized_power, :uint16, units: ["watts"])
+    field(43, :left_right_balance, :left_right_balance_100)
+
+    field(44, :time_standing, :uint32,
+      comment: "Total time spent in the standing position",
+      scale: [1000],
+      units: ["s"]
+    )
+
+    field(45, :avg_left_pco, :sint8,
+      comment: "Average left platform center offset",
+      units: ["mm"]
+    )
+
+    field(46, :avg_right_pco, :sint8,
+      comment: "Average right platform center offset",
+      units: ["mm"]
+    )
+
+    field(47, :avg_left_power_phase, :uint8,
+      array: true,
+      comment: "Average left power phase angles. Data value indexes defined by power_phase_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(48, :avg_left_power_phase_peak, :uint8,
+      array: true,
+      comment: "Average left power phase peak angles. Data value indexes defined by power_phase_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(49, :avg_right_power_phase, :uint8,
+      array: true,
+      comment: "Average right power phase angles. Data value indexes defined by power_phase_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(50, :avg_right_power_phase_peak, :uint8,
+      array: true,
+      comment: "Average right power phase peak angles. Data value indexes defined by power_phase_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(51, :avg_power_position, :uint16,
+      array: true,
+      comment: "Average power by position. Data value indexes defined by rider_position_type.",
+      units: ["watts"]
+    )
+
+    field(52, :max_power_position, :uint16,
+      array: true,
+      comment: "Maximum power by position. Data value indexes defined by rider_position_type.",
+      units: ["watts"]
+    )
+
+    field(53, :avg_left_torque_effectiveness, :uint8, scale: [2], units: ["percent"])
+    field(54, :avg_right_torque_effectiveness, :uint8, scale: [2], units: ["percent"])
+    field(55, :avg_left_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
+    field(56, :avg_right_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
+    field(57, :avg_combined_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
+
+    field(58, :avg_flow, :float32,
+      comment:
+        "The flow score estimates how long distance wise a cyclist deaccelerates over intervals where deacceleration is unnecessary such as smooth turns or small grade angle intervals.",
+      units: ["Flow"]
+    )
+
+    field(59, :total_grit, :float32,
+      comment:
+        "The grit score estimates how challenging a route could be for a cyclist in terms of time spent going over sharp turns or large grade slopes.",
+      units: ["kGrit"]
+    )
+
+    field(62, :swim_stroke, :swim_stroke)
+
+    field(63, :num_active_lengths, :uint16,
+      comment: "# of active lengths of swim pool",
+      units: ["lengths"]
+    )
+
+    field(64, :avg_swolf, :uint16)
+    field(65, :avg_stroke_distance, :uint16, scale: ~c"d", units: ["m"])
+    field(66, :avg_strokes_per_length, :uint16, scale: ~c"\n", units: ["strokes / length"])
+
+    field(67, :first_lap_index, :uint16,
+      comment: "This is only set for split types that will trigger the end of a lap when the split ends"
+    )
+
+    field(68, :num_laps, :uint16,
+      comment: "This is only set for split types that will trigger the end of a lap when the split ends"
+    )
+
+    field(69, :climb_grading_scale, :climb_grading_scale)
+
+    field(70, :climb_grade_value, :uint32,
+      subfields: [
+        %{
+          name: :climb_grade_dankyu,
+          ref_fields: [climb_grading_scale: "dankyu"],
+          type: :dankyu_grading_scale
+        },
+        %{
+          name: :climb_grade_font,
+          ref_fields: [climb_grading_scale: "font"],
+          type: :font_grading_scale
+        },
+        %{
+          name: :climb_grade_vermin,
+          ref_fields: [climb_grading_scale: "vermin"],
+          type: :vermin_grading_scale
+        },
+        %{
+          name: :climb_grade_saxon,
+          ref_fields: [climb_grading_scale: "saxon"],
+          type: :saxon_grading_scale
+        },
+        %{
+          name: :climb_grade_brazilian,
+          ref_fields: [climb_grading_scale: "brazilian"],
+          type: :brazilian_grading_scale
+        },
+        %{
+          name: :climb_grade_ewbank,
+          ref_fields: [climb_grading_scale: "ewbank"],
+          type: :ewbank_grading_scale
+        },
+        %{
+          name: :climb_grade_british_technical,
+          ref_fields: [climb_grading_scale: "british_technical"],
+          type: :british_technical_grading_scale
+        },
+        %{
+          name: :climb_grade_british_adjectival,
+          ref_fields: [climb_grading_scale: "british_adjectival"],
+          type: :british_adjectival_grading_scale
+        },
+        %{
+          name: :climb_grade_french,
+          ref_fields: [climb_grading_scale: "french"],
+          type: :french_grading_scale
+        },
+        %{
+          name: :climb_grade_uiaa,
+          ref_fields: [climb_grading_scale: "uiaa"],
+          type: :uiaa_grading_scale
+        },
+        %{
+          name: :climb_grade_yds,
+          ref_fields: [climb_grading_scale: "yds"],
+          type: :yds_grading_scale
+        }
+      ]
+    )
+
+    field(71, :status, :split_status, comment: "Use with indoor climbing activities only")
+    field(72, :num_falls, :uint16, comment: "Use with indoor climbing activities only")
+    field(73, :climb_send, :bool, comment: "Use with indoor climbing activities only")
     field(74, :start_elevation, :uint32, offset: [500], scale: [5], units: ["m"])
+
+    field(78, :active_time, :uint32,
+      comment: "Active time of split rounds",
+      scale: [1000],
+      units: ["s"]
+    )
+
+    field(79, :metabolic_calories, :uint16, units: ["kcal"])
+
+    field(80, :total_fractional_ascent, :uint8,
+      comment: "fractional part of total_ascent",
+      scale: ~c"d",
+      units: ["m"]
+    )
+
+    field(81, :total_fractional_descent, :uint8,
+      comment: "fractional part of total_descent",
+      scale: ~c"d",
+      units: ["m"]
+    )
+
+    field(88, :avg_grade, :sint16, scale: ~c"d", units: ["%"])
+    field(89, :max_grade, :sint16, scale: ~c"d", units: ["%"])
+
+    field(90, :min_cadence, :uint16,
+      scale: [128],
+      subfields: [
+        %{
+          comment: "min pushes per minute in a split",
+          name: :min_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
+        },
+        %{
+          name: :min_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :min_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :min_running_cadence,
+          ref_fields: [sport: "running"],
+          scale: [128],
+          type: :uint16,
+          units: ["strides/min"]
+        }
+      ],
+      units: ["rpm"]
+    )
+
+    field(93, :avg_grade_adjusted_speed, :uint32, scale: [1000], units: ["m/s"])
+    field(94, :avg_stress, :uint16)
+    field(99, :avg_vam, :uint16, scale: [1000], units: ["m/s"])
+    field(104, :jump_count, :uint8)
     field(110, :total_moving_time, :uint32, scale: [1000], units: ["s"])
+    field(112, :dive_section_type, :dive_section_type)
+    field(113, :avg_ascent_rate, :uint32, scale: [1000], units: ["m/s"])
+    field(114, :max_ascent_rate, :uint32, scale: [1000], units: ["m/s"])
+    field(115, :avg_descent_rate, :uint32, scale: [1000], units: ["m/s"])
+    field(116, :max_descent_rate, :uint32, scale: [1000], units: ["m/s"])
+    field(117, :total_ascent_time, :uint32, scale: [1000], units: ["s"])
+    field(118, :total_descent_time, :uint32, scale: [1000], units: ["s"])
+    field(119, :total_hang_time, :uint32, scale: [1000], units: ["s"])
+    field(120, :apnea_discipline, :apnea_discipline)
+
+    field(121, :avg_depth, :uint32,
+      comment: "Average depth. 0 if above water",
+      scale: [1000],
+      units: ["m"]
+    )
+
+    field(122, :max_depth, :uint32,
+      comment: "Max depth. 0 if above water",
+      scale: [1000],
+      units: ["m"]
+    )
+
+    field(124, :min_heart_rate, :uint8, units: ["bpm"])
+    field(127, :surface_interval, :uint32, comment: "Time since end of last dive", units: ["s"])
+    field(142, :total_fractional_cycles, :uint8, scale: [128], units: ["cycles"])
+    field(144, :avg_stance_time_percent, :uint16, scale: ~c"d", units: ["percent"])
+    field(168, :total_anaerobic_training_effect, :uint8, scale: ~c"\n")
+    field(169, :front_gear_shift_count, :uint16)
+    field(170, :rear_gear_shift_count, :uint16)
   end
 
   message(:split_summary) do
     field(254, :message_index, :message_index)
+    field(253, :timestamp, :date_time, units: ["s"])
     field(0, :split_type, :split_type)
+    field(1, :sport, :sport)
+    field(2, :sub_sport, :sub_sport)
     field(3, :num_splits, :uint16)
     field(4, :total_timer_time, :uint32, scale: [1000], units: ["s"])
     field(5, :total_distance, :uint32, scale: ~c"d", units: ["m"])
@@ -3124,7 +3695,316 @@ defmodule ExtFit.Profile.Messages do
     field(11, :max_heart_rate, :uint8, units: ["bpm"])
     field(12, :avg_vert_speed, :sint32, scale: [1000], units: ["m/s"])
     field(13, :total_calories, :uint32, units: ["kcal"])
+
+    field(14, :avg_cadence, :uint16,
+      scale: [128],
+      subfields: [
+        %{
+          comment: "average pushes per minute in all splits of the type",
+          name: :avg_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
+        },
+        %{
+          name: :avg_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :avg_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :avg_running_cadence,
+          ref_fields: [sport: "running"],
+          scale: [128],
+          type: :uint16,
+          units: ["strides/min"]
+        }
+      ],
+      units: ["rpm"]
+    )
+
+    field(15, :max_cadence, :uint16,
+      scale: [128],
+      subfields: [
+        %{
+          comment: "max pushes per minute in all splits of the type",
+          name: :max_push_cadence,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint16,
+          units: ["pushes/min"]
+        },
+        %{
+          name: :max_paddlesport_cadence,
+          ref_fields: [sport: "rowing", sport: "stand_up_paddleboarding"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :max_swimming_cadence,
+          ref_fields: [sport: "swimming"],
+          scale: [128],
+          type: :uint16,
+          units: ["strokes/min"]
+        },
+        %{
+          name: :max_running_cadence,
+          ref_fields: [sport: "running"],
+          scale: [128],
+          type: :uint16,
+          units: ["strides/min"]
+        }
+      ],
+      units: ["rpm"]
+    )
+
+    field(16, :total_cycles, :uint32,
+      subfields: [
+        %{
+          comment: "total number of pushes in all splits of the type",
+          name: :total_pushes,
+          ref_fields: [sport: "wheelchair_push_run", sport: "wheelchair_push_walk"],
+          type: :uint32,
+          units: ["pushes"]
+        },
+        %{
+          comment: "total reps in all splits",
+          name: :total_reps,
+          ref_fields: [sport: "hiit"],
+          type: :uint32,
+          units: ["reps"]
+        },
+        %{
+          name: :total_strokes,
+          ref_fields: [
+            sport: "cycling",
+            sport: "swimming",
+            sport: "rowing",
+            sport: "stand_up_paddleboarding"
+          ],
+          type: :uint32,
+          units: ["strokes"]
+        },
+        %{
+          name: :total_strides,
+          ref_fields: [sport: "running", sport: "walking"],
+          type: :uint32,
+          units: ["strides"]
+        }
+      ],
+      units: ["cycles"]
+    )
+
+    field(17, :avg_temperature, :sint8, units: ["C"])
+    field(18, :max_temperature, :sint8, units: ["C"])
+    field(19, :min_temperature, :sint8, units: ["C"])
+    field(20, :avg_vertical_oscillation, :uint16, scale: ~c"\n", units: ["mm"])
+    field(21, :avg_vertical_ratio, :uint16, scale: ~c"d", units: ["percent"])
+    field(22, :avg_stance_time, :uint16, scale: ~c"\n", units: ["ms"])
+    field(23, :avg_stance_time_balance, :uint16, scale: ~c"d", units: ["percent"])
+    field(24, :avg_step_length, :uint16, scale: ~c"\n", units: ["mm"])
+    field(25, :avg_power, :uint16, units: ["watts"])
+    field(26, :max_power, :uint16, units: ["watts"])
+    field(27, :normalized_power, :uint16, units: ["watts"])
+
+    field(28, :left_right_balance, :left_right_balance_100, comment: "Total time spent in the standing position")
+
+    field(29, :time_standing, :uint32,
+      comment: "Average left platform center offset",
+      scale: [1000],
+      units: ["s"]
+    )
+
+    field(30, :avg_left_pco, :sint8,
+      comment: "Average right platform center offset",
+      units: ["mm"]
+    )
+
+    field(31, :avg_right_pco, :sint8,
+      comment: "Average left power phase angles. Data value indexes defined by power_phase_type.",
+      units: ["mm"]
+    )
+
+    field(32, :avg_left_power_phase, :uint8,
+      array: true,
+      comment: "Average left power phase peak angles. Data value indexes defined by power_phase_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(33, :avg_left_power_phase_peak, :uint8,
+      array: true,
+      comment: "Average right power phase angles. Data value indexes defined by power_phase_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(34, :avg_right_power_phase, :uint8,
+      array: true,
+      comment: "Average right power phase peak angles. Data value indexes defined by power_phase_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(35, :avg_right_power_phase_peak, :uint8,
+      array: true,
+      comment: "Average power by position. Data value indexes defined by rider_position_type.",
+      scale: [0.7111111],
+      units: ["degrees"]
+    )
+
+    field(36, :avg_power_position, :uint16,
+      array: true,
+      comment: "Maximum power by position. Data value indexes defined by rider_position_type.",
+      units: ["watts"]
+    )
+
+    field(37, :max_power_position, :uint16, array: true, units: ["watts"])
+    field(38, :avg_left_torque_effectiveness, :uint8, scale: [2], units: ["percent"])
+    field(39, :avg_right_torque_effectiveness, :uint8, scale: [2], units: ["percent"])
+    field(40, :avg_left_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
+    field(41, :avg_right_pedal_smoothness, :uint8, scale: [2], units: ["percent"])
+
+    field(42, :avg_combined_pedal_smoothness, :uint8,
+      comment:
+        "The flow score estimates how long distance wise a cyclist deaccelerates over intervals where deacceleration is unnecessary such as smooth turns or small grade angle intervals.",
+      scale: [2],
+      units: ["percent"]
+    )
+
+    field(43, :avg_flow, :float32,
+      comment:
+        "The grit score estimates how challenging a route could be for a cyclist in terms of time spent going over sharp turns or large grade slopes.",
+      units: ["Flow"]
+    )
+
+    field(44, :total_grit, :float32, units: ["kGrit"])
+    field(47, :swim_stroke, :swim_stroke, comment: "# of active lengths of swim pool")
+    field(48, :num_active_lengths, :uint16, units: ["lengths"])
+    field(49, :avg_swolf, :uint16)
+    field(50, :avg_stroke_distance, :uint16, scale: ~c"d", units: ["m"])
+    field(51, :avg_strokes_per_length, :uint16, scale: ~c"\n", units: ["strokes / length"])
+    field(52, :avg_ascent, :uint16, units: ["m"])
+    field(53, :max_ascent, :uint16, units: ["m"])
+    field(54, :climb_grading_scale, :climb_grading_scale)
+
+    field(55, :climb_max_grade_value, :uint32,
+      subfields: [
+        %{
+          name: :climb_max_grade_dankyu,
+          ref_fields: [climb_grading_scale: "dankyu"],
+          type: :dankyu_grading_scale
+        },
+        %{
+          name: :climb_max_grade_font,
+          ref_fields: [climb_grading_scale: "font"],
+          type: :font_grading_scale
+        },
+        %{
+          name: :climb_max_grade_vermin,
+          ref_fields: [climb_grading_scale: "vermin"],
+          type: :vermin_grading_scale
+        },
+        %{
+          name: :climb_max_grade_saxon,
+          ref_fields: [climb_grading_scale: "saxon"],
+          type: :saxon_grading_scale
+        },
+        %{
+          name: :climb_max_grade_brazilian,
+          ref_fields: [climb_grading_scale: "brazilian"],
+          type: :brazilian_grading_scale
+        },
+        %{
+          name: :climb_max_grade_ewbank,
+          ref_fields: [climb_grading_scale: "ewbank"],
+          type: :ewbank_grading_scale
+        },
+        %{
+          name: :climb_max_grade_british_technical,
+          ref_fields: [climb_grading_scale: "british_technical"],
+          type: :british_technical_grading_scale
+        },
+        %{
+          name: :climb_max_grade_british_adjectival,
+          ref_fields: [climb_grading_scale: "british_adjectival"],
+          type: :british_adjectival_grading_scale
+        },
+        %{
+          name: :climb_max_grade_french,
+          ref_fields: [climb_grading_scale: "french"],
+          type: :french_grading_scale
+        },
+        %{
+          name: :climb_max_grade_uiaa,
+          ref_fields: [climb_grading_scale: "uiaa"],
+          type: :uiaa_grading_scale
+        },
+        %{
+          name: :climb_max_grade_yds,
+          ref_fields: [climb_grading_scale: "yds"],
+          type: :yds_grading_scale
+        }
+      ]
+    )
+
+    field(56, :num_falls, :uint16)
+    field(58, :num_climbs_attempted, :uint16)
+    field(59, :num_climbs_completed, :uint16)
+
+    field(60, :max_distance, :uint32,
+      comment: "Distance of the longest split",
+      scale: ~c"d",
+      units: ["m"]
+    )
+
+    field(64, :metabolic_calories, :uint16, units: ["kcal"])
+
+    field(65, :active_time, :uint32,
+      comment: "total active time in all split rounds",
+      scale: [1000],
+      units: ["s"]
+    )
+
+    field(66, :total_fractional_ascent, :uint8,
+      comment: "fractional part of total_ascent",
+      scale: ~c"d",
+      units: ["m"]
+    )
+
+    field(67, :total_fractional_descent, :uint8,
+      comment: "fractional part of total_descent",
+      scale: ~c"d",
+      units: ["m"]
+    )
+
+    field(68, :avg_fractional_ascent, :uint8,
+      comment: "fractional part of avg_ascent",
+      scale: ~c"d",
+      units: ["m"]
+    )
+
+    field(69, :max_fractional_ascent, :uint8,
+      comment: "fractional part of max_descent",
+      scale: ~c"d",
+      units: ["m"]
+    )
+
+    field(71, :avg_grade_adjusted_speed, :uint32, scale: [1000], units: ["m/s"])
+    field(72, :avg_stress, :uint16)
     field(77, :total_moving_time, :uint32, scale: [1000], units: ["s"])
+    field(79, :start_time, :date_time)
+    field(87, :min_heart_rate, :uint8, units: ["bpm"])
+    field(91, :avg_stance_time_percent, :uint16, scale: ~c"d", units: ["percent"])
+    field(101, :max_total_timer_time, :uint32, scale: [1000], units: ["s"])
   end
 
   message(:climb_pro) do
@@ -3276,7 +4156,7 @@ defmodule ExtFit.Profile.Messages do
 
   message(:segment_lap) do
     field(254, :message_index, :message_index, example: "1")
-    field(253, :timestamp, :date_time, comment: "Lap end time.", example: "1", units: ["s"])
+    field(253, :timestamp, :date_time, example: "1", units: ["s"])
     field(0, :event, :event, example: "1")
     field(1, :event_type, :event_type, example: "1")
     field(2, :start_time, :date_time, example: "1")
@@ -3586,6 +4466,8 @@ defmodule ExtFit.Profile.Messages do
       units: ["Flow"]
     )
 
+    field(88, :metabolic_calories, :uint16, units: ["kcal"])
+
     field(89, :total_fractional_ascent, :uint8,
       comment: "fractional part of total_ascent",
       scale: ~c"d",
@@ -3651,6 +4533,7 @@ defmodule ExtFit.Profile.Messages do
     field(11, :sub_sport, :sub_sport, example: "1")
     field(14, :pool_length, :uint16, example: "1", scale: ~c"d", units: ["m"])
     field(15, :pool_length_unit, :display_measure, example: "1")
+    field(17, :wkt_description, :string, comment: "Description of the workout")
   end
 
   message(:workout_session) do
@@ -4258,6 +5141,7 @@ defmodule ExtFit.Profile.Messages do
     field(32, :descent, :uint32, scale: [1000], units: ["m"])
     field(33, :moderate_activity_minutes, :uint16, units: ["minutes"])
     field(34, :vigorous_activity_minutes, :uint16, units: ["minutes"])
+    field(41, :pushes, :uint32, comment: "Wheelchair Pushes")
   end
 
   message(:monitoring_hr_data) do
@@ -4348,6 +5232,214 @@ defmodule ExtFit.Profile.Messages do
 
     field(13, :speed_source, :max_met_speed_source,
       comment: "Indidcates if the estimate was obtained using onboard GPS or connected GPS"
+    )
+  end
+
+  message(:hsa_body_battery_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :processing_interval, :uint16,
+      comment: "Processing interval length in seconds",
+      units: ["s"]
+    )
+
+    field(1, :level, :sint8,
+      array: true,
+      comment: "Body battery level: [0,100] Blank: -16",
+      units: ["percent"]
+    )
+
+    field(2, :charged, :sint16, array: true, comment: "Body battery charged value")
+    field(3, :uncharged, :sint16, array: true, comment: "Body battery uncharged value")
+  end
+
+  message(:hsa_event) do
+    field(253, :timestamp, :date_time, units: ["s"])
+    field(0, :event_id, :uint8, comment: "Event ID. Health SDK use only")
+  end
+
+  message(:hsa_accelerometer_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :timestamp_ms, :uint16,
+      comment: "Millisecond resolution of the timestamp",
+      units: ["ms"]
+    )
+
+    field(1, :sampling_interval, :uint16,
+      comment: "Sampling Interval in Milliseconds",
+      units: ["ms"]
+    )
+
+    field(2, :accel_x, :sint16,
+      array: true,
+      comment: "X-Axis Measurement",
+      scale: [1.024],
+      units: ["mG"]
+    )
+
+    field(3, :accel_y, :sint16,
+      array: true,
+      comment: "Y-Axis Measurement",
+      scale: [1.024],
+      units: ["mG"]
+    )
+
+    field(4, :accel_z, :sint16,
+      array: true,
+      comment: "Z-Axis Measurement",
+      scale: [1.024],
+      units: ["mG"]
+    )
+
+    field(5, :timestamp_32k, :uint32, comment: "32 kHz timestamp")
+  end
+
+  message(:hsa_gyroscope_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :timestamp_ms, :uint16,
+      comment: "Millisecond resolution of the timestamp",
+      units: ["ms"]
+    )
+
+    field(1, :sampling_interval, :uint16,
+      comment: "Sampling Interval in 32 kHz timescale",
+      units: ["1/32768 s"]
+    )
+
+    field(2, :gyro_x, :sint16,
+      array: true,
+      comment: "X-Axis Measurement",
+      scale: [28.57143],
+      units: ["deg/s"]
+    )
+
+    field(3, :gyro_y, :sint16,
+      array: true,
+      comment: "Y-Axis Measurement",
+      scale: [28.57143],
+      units: ["deg/s"]
+    )
+
+    field(4, :gyro_z, :sint16,
+      array: true,
+      comment: "Z-Axis Measurement",
+      scale: [28.57143],
+      units: ["deg/s"]
+    )
+
+    field(5, :timestamp_32k, :uint32, comment: "32 kHz timestamp", units: ["1/32768 s"])
+  end
+
+  message(:hsa_step_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :processing_interval, :uint16,
+      comment: "Processing interval length in seconds. File start: 0xFFFFFFEF File stop: 0xFFFFFFEE",
+      units: ["s"]
+    )
+
+    field(1, :steps, :uint32,
+      array: true,
+      comment: "Total step sum",
+      scale: [1],
+      units: ["steps"]
+    )
+  end
+
+  message(:hsa_spo2_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :processing_interval, :uint16,
+      comment: "Processing interval length in seconds",
+      units: ["s"]
+    )
+
+    field(1, :reading_spo2, :uint8,
+      array: true,
+      comment: "SpO2 Reading: [70,100] Blank: 240",
+      units: ["percent"]
+    )
+
+    field(2, :confidence, :uint8, array: true, comment: "SpO2 Confidence: [0,254]")
+  end
+
+  message(:hsa_stress_data) do
+    field(253, :timestamp, :date_time)
+
+    field(0, :processing_interval, :uint16,
+      comment: "Processing interval length in seconds",
+      units: ["s"]
+    )
+
+    field(1, :stress_level, :sint8,
+      array: true,
+      comment:
+        "Stress Level: [0,100] Off wrist: -1 Excess motion: -2 Not enough data: -3 Recovering from exercise: -4 Unidentified: -5 Blank: -16",
+      scale: [1],
+      units: ["s"]
+    )
+  end
+
+  message(:hsa_respiration_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :processing_interval, :uint16,
+      comment: "Processing interval length in seconds",
+      units: ["s"]
+    )
+
+    field(1, :respiration_rate, :sint16,
+      array: true,
+      comment: "Breaths / min: [1,100] Invalid: 255 Excess motion: 254 Off wrist: 253 Not available: 252 Blank: 2.4",
+      scale: ~c"d",
+      units: ["breaths/min"]
+    )
+  end
+
+  message(:hsa_heart_rate_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :processing_interval, :uint16,
+      comment: "Processing interval length in seconds",
+      units: ["s"]
+    )
+
+    field(1, :status, :uint8, comment: "Status of measurements in buffer - 0 indicates SEARCHING 1 indicates LOCKED")
+
+    field(2, :heart_rate, :uint8,
+      array: true,
+      comment: "Beats / min. Blank: 0",
+      scale: [1],
+      units: ["bpm"]
+    )
+  end
+
+  message(:hsa_configuration_data) do
+    field(253, :timestamp, :date_time, comment: "Encoded configuration data", units: ["s"])
+
+    field(0, :data, :byte,
+      array: true,
+      comment: "Encoded configuration data. Health SDK use only"
+    )
+
+    field(1, :data_size, :uint8, comment: "Size in bytes of data field")
+  end
+
+  message(:hsa_wrist_temperature_data) do
+    field(253, :timestamp, :date_time, units: ["s"])
+
+    field(0, :processing_interval, :uint16,
+      comment: "Processing interval length in seconds",
+      units: ["s"]
+    )
+
+    field(1, :value, :uint16,
+      array: true,
+      comment: "Wrist temperature reading",
+      scale: [1000],
+      units: ["C"]
     )
   end
 
@@ -4535,6 +5627,20 @@ defmodule ExtFit.Profile.Messages do
     )
   end
 
+  message(:aad_accel_features) do
+    field(253, :timestamp, :date_time)
+    field(0, :time, :uint16, comment: "Time interval length in seconds", units: ["s"])
+    field(1, :energy_total, :uint32, comment: "Total accelerometer energy in the interval")
+    field(2, :zero_cross_cnt, :uint16, comment: "Count of zero crossings")
+    field(3, :instance, :uint8, comment: "Instance ID of zero crossing algorithm")
+
+    field(4, :time_above_threshold, :uint16,
+      comment: "Total accelerometer time above threshold in the interval",
+      scale: [25],
+      units: ["s"]
+    )
+  end
+
   message(:hrv) do
     field(0, :time, :uint16,
       array: true,
@@ -4603,6 +5709,131 @@ defmodule ExtFit.Profile.Messages do
     field(0, :value, :uint16, comment: "5 minute RMSSD", scale: [128], units: ["ms"])
   end
 
+  message(:raw_bbi) do
+    field(253, :timestamp, :date_time)
+
+    field(0, :timestamp_ms, :uint16,
+      comment: "Millisecond resolution of the timestamp",
+      units: ["ms"]
+    )
+
+    field(1, :data, :uint16,
+      array: true,
+      bits: [
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1,
+        14,
+        1,
+        1
+      ],
+      comment:
+        "1 bit for gap indicator, 1 bit for quality indicator, and 14 bits for Beat-to-Beat interval values in whole-integer millisecond resolution",
+      components: [
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap,
+        :time,
+        :quality,
+        :gap
+      ]
+    )
+
+    field(2, :time, :uint16,
+      array: true,
+      comment: "Array of millisecond times between beats",
+      units: ["ms"]
+    )
+
+    field(3, :quality, :uint8,
+      array: true,
+      comment: "1 = high confidence. 0 = low confidence. N/A when gap = 1"
+    )
+
+    field(4, :gap, :uint8,
+      array: true,
+      comment: "1 = gap (time represents ms gap length). 0 = BBI data"
+    )
+  end
+
   message(:respiration_rate) do
     field(253, :timestamp, :date_time)
 
@@ -4611,6 +5842,23 @@ defmodule ExtFit.Profile.Messages do
       scale: ~c"d",
       units: ["breaths/min"]
     )
+  end
+
+  message(:chrono_shot_session) do
+    field(253, :timestamp, :date_time)
+    field(0, :min_speed, :uint32, scale: [1000], units: ["m/s"])
+    field(1, :max_speed, :uint32, scale: [1000], units: ["m/s"])
+    field(2, :avg_speed, :uint32, scale: [1000], units: ["m/s"])
+    field(3, :shot_count, :uint16)
+    field(4, :projectile_type, :projectile_type)
+    field(5, :grain_weight, :uint32, scale: ~c"\n", units: ["gr"])
+    field(6, :standard_deviation, :uint32, scale: [1000], units: ["m/s"])
+  end
+
+  message(:chrono_shot_data) do
+    field(253, :timestamp, :date_time)
+    field(0, :shot_speed, :uint32, scale: [1000], units: ["m/s"])
+    field(1, :shot_num, :uint16)
   end
 
   message(:tank_update) do
@@ -4694,5 +5942,90 @@ defmodule ExtFit.Profile.Messages do
       comment: "Excludes stress during awake periods in the sleep window",
       scale: ~c"d"
     )
+  end
+
+  message(:sleep_disruption_severity_period) do
+    field(254, :message_index, :message_index)
+    field(253, :timestamp, :date_time)
+    field(0, :severity, :sleep_disruption_severity)
+  end
+
+  message(:sleep_disruption_overnight_severity) do
+    field(253, :timestamp, :date_time)
+    field(0, :severity, :sleep_disruption_severity)
+  end
+
+  message(:nap_event) do
+    field(254, :message_index, :message_index)
+    field(253, :timestamp, :date_time)
+    field(0, :start_time, :date_time, units: ["seconds"])
+    field(1, :start_timezone_offset, :sint16, units: ["minutes"])
+    field(2, :end_time, :date_time, units: ["seconds"])
+    field(3, :end_timezone_offset, :sint16, units: ["minutes"])
+    field(4, :feedback, :nap_period_feedback)
+    field(5, :is_deleted, :bool)
+    field(6, :source, :nap_source)
+
+    field(7, :update_timestamp, :date_time, comment: "The timestamp representing when this nap event was last updated")
+  end
+
+  message(:tsb_sonar_message_event) do
+    field(0, :sonar_packet_id, :sonar_packet_id)
+
+    field(21, :diver_location_accuracy, :uint16,
+      comment: "Standard Deviation of Diver's Location",
+      scale: [1],
+      units: ["degrees"]
+    )
+
+    field(22, :message_type, :sonar_message_type)
+    field(23, :message_source, :sonar_message_source)
+  end
+
+  message(:tsb_settings) do
+    field(0, :tx_enable, :bool)
+    field(1, :proportional_gain, :float32, units: ["dB"])
+    field(2, :integral_gain, :float32, units: ["dB"])
+    field(3, :fixed_gain, :uint8, units: ["dB"])
+    field(4, :rssi_setpoint, :uint32)
+    field(5, :plt_thresh_mult, :float32)
+    field(6, :plt_thresh, :uint32)
+    field(7, :transducer_spacing, :float32, units: ["m"])
+    field(8, :calib_accel, :float32, array: 3)
+    field(9, :calib_gyro, :float32, array: 3)
+    field(10, :calib_mag, :float32, array: 3)
+    field(11, :calib_mag_soft_x, :float32, array: 3)
+    field(12, :calib_mag_soft_y, :float32, array: 3)
+    field(13, :calib_mag_soft_z, :float32, array: 3)
+    field(14, :max_tx_duty_cycle, :uint8)
+    field(15, :tx_chan, :uint8)
+    field(16, :search_gain, :uint8, units: ["dB"])
+  end
+
+  message(:tsb_diver_config) do
+    field(0, :ant_id, :uint32z)
+    field(1, :diver_name, :string, array: true)
+    field(2, :t1_tankpod_sw_ver, :uint16, scale: ~c"d")
+    field(3, :location_enabled, :bool)
+    field(4, :messaging_enabled, :bool)
+
+    field(5, :t1_owner_ant_id, :uint32z,
+      comment: "ANT ID of the watch that claimed ownership of the diver's T1 (usually the diver's watch)"
+    )
+  end
+
+  message(:skin_temp_overnight) do
+    field(253, :timestamp, :date_time)
+    field(0, :local_timestamp, :local_date_time)
+
+    field(1, :average_deviation, :float32,
+      comment: "The average overnight deviation from baseline temperature in degrees C"
+    )
+
+    field(2, :average_7_day_deviation, :float32,
+      comment: "The average 7 day overnight deviation from baseline temperature in degrees C"
+    )
+
+    field(4, :nightly_value, :float32, comment: "Final overnight temperature value")
   end
 end

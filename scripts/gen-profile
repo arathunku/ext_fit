@@ -422,7 +422,7 @@ defmodule Mix.Tasks.GenProfile do
 
   use Mix.Task
 
-  @version "21.126.00"
+  @version Path.join(__DIR__, "../sdks/VERSION") |> File.read!() |> String.trim()
   @source_dir Path.join(__DIR__, "../sdks") |> Path.expand()
   @output_dir Path.join(__DIR__, "../lib/ext_fit/profile") |> Path.expand()
   @format_opts [line_length: 120, normalize_charlists_as_sigils: false]

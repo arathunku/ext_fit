@@ -7,6 +7,9 @@
 
 files_path = Path.join(__DIR__, "..") |> Path.join("test/support/files")
 force = "--force" in System.argv()
+version = Path.join(__DIR__, "../sdks/VERSION") |> File.read!() |> String.trim()
+# relative to files_path, where the java commands run
+fit_csv_tool = "../../../sdks/fit-sdk-#{version}/java/FitCSVTool.jar"
 
 File.ls!(files_path)
 |> Enum.filter(&String.ends_with?(&1, ".fit"))
@@ -22,7 +25,7 @@ File.ls!(files_path)
         "java",
         [
           "-jar",
-          "../../../sdks/fit-sdk-21.126.00/java/FitCSVTool.jar",
+          fit_csv_tool,
           "-iso8601",
           "-i",
           # easier to compare in tests
@@ -39,7 +42,7 @@ File.ls!(files_path)
         "java",
         [
           "-jar",
-          "../../../sdks/fit-sdk-21.126.00/java/FitCSVTool.jar",
+          fit_csv_tool,
           "-i",
           # easier to compare in tests
           "-se",
@@ -50,7 +53,12 @@ File.ls!(files_path)
         cd: files_path
       )
 
-    IO.puts("Created: #{csv_path}")
+    # FitCSVTool exits 0 even when it fails to write the CSV
+    if File.exists?(csv_path) do
+      IO.puts("Created: #{csv_path}")
+    else
+      IO.puts("FAILED: #{csv_path}")
+    end
   end
 
   if force || !File.exists?(fitjson_path) do

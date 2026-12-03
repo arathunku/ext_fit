@@ -60,7 +60,7 @@ defmodule ExtFit.DecodeCsvCompareTest do
     # "null_compressed_speed_dist.fit",
     "sample-activity-indoor-trainer.fit",
     "sample-activity.fit"
-    # skip strava, it's invalid at the end, around 503 records are only read
+    # skip strava, FitCSVTool fails on it, it's invalid at the end
     # "strava-android-app-201.10-b1218918.fit"
   ]
 

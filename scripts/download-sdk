@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Plain bash: curl is all this needs, so skip the nix-shell startup.
+
+# vim: ft=bash
+# shellcheck shell=bash
+
+# Downloads Profile.xlsx and FitCSVTool.jar for the version in sdks/VERSION
+# from the garmin/fit-sdk-tools release. Run from the repo root.
+
+set -euo pipefail
+
+version="$(<./sdks/VERSION)"
+
+if [[ ! "${version}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+  echo "Invalid SDK version '${version}' in sdks/VERSION, expected MAJOR.MINOR.PATCH, e.g. 21.222.00" >&2
+  exit 1
+fi
+
+# Dirs use the patch padded to two digits (21.222.00), release tags use an integer (21.222.0).
+tag="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((10#${BASH_REMATCH[3]}))"
+base_url="https://github.com/garmin/fit-sdk-tools/releases/download/${tag}"
+sdk_dir="./sdks/fit-sdk-${version}"
+
+mkdir -p "${sdk_dir}/java"
+
+download() {
+  local asset="$1" destination="$2"
+
+  if ! curl -fsSL -o "${destination}.part" "${base_url}/${asset}"; then
+    rm -f "${destination}.part"
+    echo "Failed to download ${asset} for SDK version=${version} (tag ${tag}) from ${base_url}/${asset}" >&2
+    exit 1
+  fi
+  mv "${destination}.part" "${destination}"
+  echo "Downloaded: ${destination}"
+}
+
+download Profile.xlsx "${sdk_dir}/Profile.xlsx"
+download FitCSVTool.jar "${sdk_dir}/java/FitCSVTool.jar"

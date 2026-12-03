@@ -19,11 +19,28 @@ $ mix check
 
 Requires [`Nix` package manager](https://nixos.org/).
 
-1. Get new SDK from [developer.garmin.com](https://developer.garmin.com/fit/download/)
-1. Save `.zip` in "sdks/" directory and unzip it next to it with `fit-sdk-{{version}}`
-1. Run `scripts/profile-xlsx-as-csv`. This uses LibreOffice to convert `xlsx` to `csv`
-1. Update version in `scripts/gen-profile`
+Garmin [stopped publishing the SDK `.zip`](https://forums.garmin.com/developer/fit-sdk/b/news-announcements/posts/the-fit-sdk-zip-file-is-being-deprecated-and-will-go-away-in-1q26)
+with 21.194. `Profile.xlsx` and `FitCSVTool.jar` are now release assets of
+[garmin/fit-sdk-tools](https://github.com/garmin/fit-sdk-tools/releases).
+
+The scripts read the SDK version from `sdks/VERSION` (`scripts/profile-xlsx-as-csv` also takes it as an
+optional argument). Run them from the repository root.
+
+1. Find the latest release tag on the
+   [releases page](https://github.com/garmin/fit-sdk-tools/releases) and write it to `sdks/VERSION`
+   padded to two patch digits (tag `21.222.0` is `21.222.00`)
+1. Run `scripts/download-sdk`. It downloads `Profile.xlsx` to `sdks/fit-sdk-{{version}}` and
+   `FitCSVTool.jar` to `sdks/fit-sdk-{{version}}/java` (both git ignored)
+1. Run `scripts/profile-xlsx-as-csv`. This uses LibreOffice to convert `xlsx` to `csv` in
+   `sdks/profile-{{version}}`
 1. Generate new profile files with `scripts/gen-profile`
+1. Delete `test/support/files/*.csv` and run `scripts/generate-dumps-for-test-files` so tests compare
+   against the new FitCSVTool. `strava-android-app-201.10-b1218918` reports `FAILED`: FitCSVTool can't
+   convert it, and the CSV compare test skips it
+1. Delete the previous `sdks/profile-{{old version}}` directory, run `mix check`, and add a CHANGELOG
+   entry. Check the `lib/ext_fit/profile/types.ex` diff for changed enum values and the
+   `lib/ext_fit/profile/messages.ex` diff for new subfields or fields on existing messages. They change
+   decoded output and belong under "Backwards incompatible changes"
 
 ### Add new test FIT files
 

@@ -6,7 +6,7 @@
 
 set -e
 
-version="${1:-21.126.00}"
+version="${1:-$(<./sdks/VERSION)}"
 profile_xlsx="./sdks/fit-sdk-${version:?}/Profile.xlsx"
 
 if [[ ! -f "${profile_xlsx}" ]]; then

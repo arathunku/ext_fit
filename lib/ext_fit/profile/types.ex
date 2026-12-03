@@ -1,6 +1,6 @@
 defmodule ExtFit.Profile.Types do
   use ExtFit.Profile, :types
-  @version "21.126.00"
+  @version "21.222.00"
   type(:activity, :enum, [{0, "manual"}, {1, "auto_multi_sport"}])
 
   type(:activity_class, :enum, [
@@ -43,6 +43,7 @@ defmodule ExtFit.Profile.Types do
     {5, "swimming"},
     {6, "walking"},
     {8, "sedentary"},
+    {13, "wheelchair_pushing"},
     {254, "all", %{comment: "All is for goals only to include all sports."}}
   ])
 
@@ -83,6 +84,20 @@ defmodule ExtFit.Profile.Types do
     {122, "bike_cadence"},
     {123, "bike_speed"},
     {124, "stride_speed_distance"}
+  ])
+
+  type(:apnea_discipline, :enum, [
+    {0, "constant_weight_with_fins"},
+    {1, "constant_weight_with_bifins"},
+    {2, "constant_weight_without_fins"},
+    {3, "dynamic_with_fins"},
+    {4, "dynamic_with_bifins"},
+    {5, "dynamic_without_fins"},
+    {6, "free_immersion"},
+    {7, "no_limit"},
+    {8, "speed_endurance_apnea"},
+    {9, "static_apnea"},
+    {10, "variable_weight"}
   ])
 
   type(:attitude_stage, :enum, [{0, "failed"}, {1, "aligning"}, {2, "degraded"}, {3, "valid"}])
@@ -128,7 +143,8 @@ defmodule ExtFit.Profile.Types do
     {3, "position_lap"},
     {4, "position_waypoint"},
     {5, "position_marked"},
-    {6, "off"}
+    {6, "off"},
+    {13, "auto_select"}
   ])
 
   type(:autoscroll, :enum, [{0, "none"}, {1, "slow"}, {2, "medium"}, {3, "fast"}])
@@ -145,6 +161,69 @@ defmodule ExtFit.Profile.Types do
 
   type(:backlight_timeout, :uint8, [{0, "infinite", %{comment: "Backlight stays on forever."}}])
 
+  type(:banded_exercises_exercise_name, :uint16, [
+    {1, "ab_twist"},
+    {2, "back_extension"},
+    {3, "bicycle_crunch"},
+    {4, "calf_raises"},
+    {5, "chest_press"},
+    {6, "clam_shells"},
+    {7, "curl"},
+    {8, "deadbug"},
+    {9, "deadlift"},
+    {10, "donkey_kick"},
+    {11, "external_rotation"},
+    {12, "external_rotation_at_90_degree_abduction"},
+    {13, "face_pull"},
+    {14, "fire_hydrant"},
+    {15, "fly"},
+    {16, "front_raise"},
+    {17, "glute_bridge"},
+    {18, "hamstring_curls"},
+    {19, "high_plank_leg_lifts"},
+    {20, "hip_extension"},
+    {21, "internal_rotation"},
+    {22, "jumping_jack"},
+    {23, "kneeling_crunch"},
+    {24, "lateral_band_walks"},
+    {25, "lateral_raise"},
+    {26, "latpull"},
+    {27, "leg_abduction"},
+    {28, "leg_adduction"},
+    {29, "leg_extension"},
+    {30, "lunge"},
+    {31, "plank"},
+    {32, "pull_apart"},
+    {33, "push_ups"},
+    {34, "reverse_crunch"},
+    {35, "row"},
+    {36, "shoulder_abduction"},
+    {37, "shoulder_extension"},
+    {38, "shoulder_external_rotation"},
+    {39, "shoulder_flexion_to_90_degrees"},
+    {40, "side_plank_leg_lifts"},
+    {41, "side_raise"},
+    {42, "squat"},
+    {43, "squat_to_press"},
+    {44, "tricep_extension"},
+    {45, "tricep_kickback"},
+    {46, "upright_row"},
+    {47, "wall_crawl_with_external_rotation"},
+    {49, "lateral_raise_wheelchair"},
+    {50, "triceps_extension_wheelchair"},
+    {51, "chest_fly_incline_wheelchair"},
+    {52, "chest_fly_decline_wheelchair"},
+    {53, "pull_down_wheelchair"},
+    {54, "straight_arm_pull_down_wheelchair"},
+    {55, "curl_wheelchair"},
+    {56, "overhead_curl_wheelchair"},
+    {57, "face_pull_wheelchair"},
+    {58, "around_the_world_wheelchair"},
+    {59, "pull_apart_wheelchair"},
+    {60, "side_curl_wheelchair"},
+    {61, "overhead_press_wheelchair"}
+  ])
+
   type(:battery_status, :uint8, [
     {1, "new"},
     {2, "good"},
@@ -153,6 +232,37 @@ defmodule ExtFit.Profile.Types do
     {5, "critical"},
     {6, "charging"},
     {7, "unknown"}
+  ])
+
+  type(:battle_rope_exercise_name, :uint16, [
+    {0, "alternating_figure_eight"},
+    {1, "alternating_jump_wave"},
+    {2, "alternating_kneeling_to_standing_wave"},
+    {3, "alternating_lunge_wave"},
+    {4, "alternating_squat_wave"},
+    {5, "alternating_wave"},
+    {6, "alternating_wave_with_lateral_shuffle"},
+    {7, "clap_wave"},
+    {8, "double_arm_figure_eight"},
+    {9, "double_arm_side_to_side_snake"},
+    {10, "double_arm_side_wave"},
+    {11, "double_arm_slam"},
+    {12, "double_arm_wave"},
+    {13, "grappler_toss"},
+    {14, "hip_toss"},
+    {15, "in_and_out_wave"},
+    {16, "inside_circle"},
+    {17, "jumping_jacks"},
+    {18, "outside_circle"},
+    {19, "rainbow"},
+    {20, "side_plank_wave"},
+    {21, "sidewinder"},
+    {22, "sitting_russian_twist"},
+    {23, "snake_wave"},
+    {24, "split_jack"},
+    {25, "stage_coach"},
+    {26, "ultimate_warrior"},
+    {27, "upper_cuts"}
   ])
 
   type(:bench_press_exercise_name, :uint16, [
@@ -185,6 +295,7 @@ defmodule ExtFit.Profile.Types do
     {26, "alternating_dumbbell_chest_press"}
   ])
 
+  type(:bike_exercise_name, :uint16, [{0, "bike"}, {1, "ride"}, {2, "sprint"}])
   type(:bike_light_beam_angle_mode, :uint8, [{0, "manual"}, {1, "auto"}])
 
   type(:bike_light_network_config_type, :enum, [
@@ -193,6 +304,8 @@ defmodule ExtFit.Profile.Types do
     {5, "high_visibility"},
     {6, "trail"}
   ])
+
+  type(:bike_outdoor_exercise_name, :uint16, [{0, "bike"}])
 
   type(:ble_device_type, :uint8, [
     {0, "connected_gps", %{comment: "GPS that is provided over a proprietary bluetooth service"}},
@@ -256,6 +369,78 @@ defmodule ExtFit.Profile.Types do
     {2, "error_no_measurement"},
     {3, "error_data_out_of_range"},
     {4, "error_irregular_heart_rate"}
+  ])
+
+  type(:brazilian_grading_scale, :enum, [
+    {0, "2", %{comment: "2"}},
+    {1, "3", %{comment: "3"}},
+    {2, "3c", %{comment: "3c"}},
+    {3, "4", %{comment: "4"}},
+    {4, "5a", %{comment: "5a"}},
+    {5, "5b", %{comment: "5b"}},
+    {6, "5c", %{comment: "5c"}},
+    {7, "6a", %{comment: "6a"}},
+    {8, "6b", %{comment: "6b"}},
+    {9, "6c", %{comment: "6c"}},
+    {10, "7a", %{comment: "7a"}},
+    {11, "7b", %{comment: "7b"}},
+    {12, "7c", %{comment: "7c"}},
+    {13, "8a", %{comment: "8a"}},
+    {14, "8b", %{comment: "8b"}},
+    {15, "8c", %{comment: "8c"}},
+    {16, "9a", %{comment: "9a"}},
+    {17, "9b", %{comment: "9b"}},
+    {18, "9c", %{comment: "9c"}},
+    {19, "10a", %{comment: "10a"}},
+    {20, "10b", %{comment: "10b"}},
+    {21, "10c", %{comment: "10c"}},
+    {22, "11a", %{comment: "11a"}},
+    {23, "11b", %{comment: "11b"}},
+    {24, "11c", %{comment: "11c"}},
+    {25, "12a", %{comment: "12a"}},
+    {26, "12b", %{comment: "12b"}}
+  ])
+
+  type(:british_adjectival_grading_scale, :enum, [
+    {0, "M", %{comment: "M"}},
+    {1, "D", %{comment: "D"}},
+    {2, "HD", %{comment: "HD"}},
+    {3, "VD", %{comment: "VD"}},
+    {4, "MS", %{comment: "MS"}},
+    {5, "S", %{comment: "S"}},
+    {6, "HS", %{comment: "HS"}},
+    {7, "MVS", %{comment: "MVS"}},
+    {8, "VS", %{comment: "VS"}},
+    {9, "HVS", %{comment: "HVS"}},
+    {10, "E1", %{comment: "E1"}},
+    {11, "E2", %{comment: "E2"}},
+    {12, "E3", %{comment: "E3"}},
+    {13, "E4", %{comment: "E4"}},
+    {14, "E5", %{comment: "E5"}},
+    {15, "E6", %{comment: "E6"}},
+    {16, "E7", %{comment: "E7"}},
+    {17, "E8", %{comment: "E8"}},
+    {18, "E9", %{comment: "E9"}},
+    {19, "E10", %{comment: "E10"}},
+    {20, "E11", %{comment: "E11"}}
+  ])
+
+  type(:british_technical_grading_scale, :enum, [
+    {0, "1", %{comment: "1"}},
+    {1, "2", %{comment: "2"}},
+    {2, "3", %{comment: "3"}},
+    {3, "4a", %{comment: "4a"}},
+    {4, "4b", %{comment: "4b"}},
+    {5, "4c", %{comment: "4c"}},
+    {6, "5a", %{comment: "5a"}},
+    {7, "5b", %{comment: "5b"}},
+    {8, "5c", %{comment: "5c"}},
+    {9, "6a", %{comment: "6a"}},
+    {10, "6b", %{comment: "6b"}},
+    {11, "6c", %{comment: "6c"}},
+    {12, "7a", %{comment: "7a"}},
+    {13, "7b", %{comment: "7b"}},
+    {14, "7c", %{comment: "7c"}}
   ])
 
   type(:calf_raise_exercise_name, :uint16, [
@@ -327,7 +512,28 @@ defmodule ExtFit.Profile.Types do
     {18, "squat_jacks"},
     {19, "weighted_squat_jacks"},
     {20, "triple_under"},
-    {21, "weighted_triple_under"}
+    {21, "weighted_triple_under"},
+    {22, "elliptical"},
+    {23, "spinning"},
+    {24, "pole_paddle_forward_wheelchair"},
+    {25, "pole_paddle_backward_wheelchair"},
+    {26, "pole_handcycle_forward_wheelchair"},
+    {27, "pole_handcycle_backward_wheelchair"},
+    {28, "pole_rainbow_wheelchair"},
+    {29, "double_punch_forward_wheelchair"},
+    {30, "double_punch_down_wheelchair"},
+    {31, "double_punch_sideways_wheelchair"},
+    {32, "double_punch_up_wheelchair"},
+    {33, "sit_ski_wheelchair"},
+    {34, "sitting_jacks_wheelchair"},
+    {35, "punch_forward_wheelchair"},
+    {36, "punch_down_wheelchair"},
+    {37, "punch_sideways_wheelchair"},
+    {38, "punch_up_wheelchair"},
+    {39, "punch_bag_wheelchair"},
+    {40, "pole_dd_ff_uu_wheelchair"},
+    {41, "butterfly_arms_wheelchair"},
+    {42, "punch"}
   ])
 
   type(:carry_exercise_name, :uint16, [
@@ -335,7 +541,11 @@ defmodule ExtFit.Profile.Types do
     {1, "farmers_walk"},
     {2, "farmers_walk_on_toes"},
     {3, "hex_dumbbell_hold"},
-    {4, "overhead_carry"}
+    {4, "overhead_carry"},
+    {5, "dumbbell_waiter_carry"},
+    {6, "farmers_carry_walk_lunge"},
+    {7, "farmers_carry"},
+    {8, "farmers_carry_on_toes"}
   ])
 
   type(:ccr_setpoint_switch_mode, :enum, [
@@ -379,6 +589,21 @@ defmodule ExtFit.Profile.Types do
     {20, "standing_split_rotational_chop"},
     {21, "standing_split_rotational_reverse_chop"},
     {22, "standing_stability_reverse_chop"}
+  ])
+
+  type(:climb_grading_scale, :enum, [
+    {0, "yds"},
+    {1, "uiaa"},
+    {2, "french"},
+    {3, "british_adjectival"},
+    {4, "british_technical"},
+    {5, "ewbank"},
+    {6, "brazilian"},
+    {7, "saxon"},
+    {8, "vermin"},
+    {9, "font"},
+    {10, "dankyu"},
+    {11, "yds_pm", %{comment: "YDS Plus Minus Grading Scale"}}
   ])
 
   type(:climb_pro_event, :enum, [{0, "approach"}, {1, "start"}, {2, "complete"}])
@@ -500,7 +725,28 @@ defmodule ExtFit.Profile.Types do
     {69, "swan"},
     {70, "swimming"},
     {71, "teaser"},
-    {72, "the_hundred"}
+    {72, "the_hundred"},
+    {73, "bicep_curl_with_leg_extension_with_weights"},
+    {75, "hanging_l_sit"},
+    {77, "lower_lift_with_weights"},
+    {79, "ring_l_sit"},
+    {80, "rowing_1_with_weights"},
+    {81, "rowing_2_with_weights"},
+    {82, "scissors_with_weights"},
+    {83, "single_leg_stretch_with_weights"},
+    {84, "toes_to_elbows"},
+    {85, "weighted_criss_cross"},
+    {86, "weighted_double_leg_stretch"},
+    {87, "weighted_the_hundred"},
+    {88, "l_sit"},
+    {89, "turkish_get_up"},
+    {90, "weighted_ring_l_sit"},
+    {91, "weighted_hanging_l_sit"},
+    {92, "weighted_l_sit"},
+    {93, "side_bend_low_wheelchair"},
+    {94, "side_bend_mid_wheelchair"},
+    {95, "side_bend_high_wheelchair"},
+    {96, "seated_side_bend"}
   ])
 
   type(:course_capabilities, :uint32z, [
@@ -659,7 +905,8 @@ defmodule ExtFit.Profile.Types do
     {81, "toes_to_bar"},
     {82, "weighted_toes_to_bar"},
     {83, "crunch"},
-    {84, "straight_leg_crunch_with_ball"}
+    {84, "straight_leg_crunch_with_ball"},
+    {86, "leg_climb_crunch"}
   ])
 
   type(:curl_exercise_name, :uint16, [
@@ -706,7 +953,29 @@ defmodule ExtFit.Profile.Types do
     {40, "swiss_ball_dumbbell_overhead_triceps_extension"},
     {41, "swiss_ball_ez_bar_preacher_curl"},
     {42, "twisting_standing_dumbbell_biceps_curl"},
-    {43, "wide_grip_ez_bar_biceps_curl"}
+    {43, "wide_grip_ez_bar_biceps_curl"},
+    {44, "one_arm_concentration_curl"},
+    {45, "standing_zottman_biceps_curl"},
+    {46, "dumbbell_biceps_curl"},
+    {47, "drag_curl_wheelchair"},
+    {48, "dumbbell_biceps_curl_wheelchair"},
+    {49, "bottle_curl"},
+    {50, "seated_bottle_curl"}
+  ])
+
+  type(:dankyu_grading_scale, :enum, [
+    {0, "7_kyuu", %{comment: "7 kyuu"}},
+    {1, "6_kyuu", %{comment: "6 kyuu"}},
+    {2, "5_kyuu", %{comment: "5 kyuu"}},
+    {3, "4_kyuu", %{comment: "4 kyuu"}},
+    {4, "3_kyuu", %{comment: "3 kyuu"}},
+    {5, "2_kyuu", %{comment: "2 kyuu"}},
+    {6, "1_kyuu", %{comment: "1 kyuu"}},
+    {7, "1_dan", %{comment: "1 dan"}},
+    {8, "2_dan", %{comment: "2 dan"}},
+    {9, "3_dan", %{comment: "3 dan"}},
+    {10, "4_dan", %{comment: "4 dan"}},
+    {11, "5_dan", %{comment: "5 dan"}}
   ])
 
   type(:date_mode, :enum, [{0, "day_month"}, {1, "month_day"}])
@@ -747,7 +1016,12 @@ defmodule ExtFit.Profile.Types do
     {15, "sumo_deadlift"},
     {16, "sumo_deadlift_high_pull"},
     {17, "trap_bar_deadlift"},
-    {18, "wide_grip_barbell_deadlift"}
+    {18, "wide_grip_barbell_deadlift"},
+    {20, "kettlebell_deadlift"},
+    {21, "kettlebell_sumo_deadlift"},
+    {23, "romanian_deadlift"},
+    {24, "single_leg_romanian_deadlift_circuit"},
+    {25, "straight_leg_deadlift"}
   ])
 
   type(:device_index, :uint8, [
@@ -864,6 +1138,8 @@ defmodule ExtFit.Profile.Types do
   type(:dive_backlight_mode, :enum, [{0, "at_depth"}, {1, "always_on"}])
   type(:dive_gas_mode, :enum, [{0, "open_circuit"}, {1, "closed_circuit_diluent"}])
   type(:dive_gas_status, :enum, [{0, "disabled"}, {1, "enabled"}, {2, "backup_only"}])
+  type(:dive_section_type, :enum, [{0, "ascent"}, {1, "descent"}, {2, "hang"}])
+  type(:elliptical_exercise_name, :uint16, [{0, "elliptical"}])
 
   type(:event, :enum, [
     {0, "timer", %{comment: "Group 0. Start / stop_all"}},
@@ -941,6 +1217,44 @@ defmodule ExtFit.Profile.Types do
     {7, "end_all_depreciated"},
     {8, "stop_disable"},
     {9, "stop_disable_all"}
+  ])
+
+  type(:ewbank_grading_scale, :enum, [
+    {0, "4", %{comment: "4"}},
+    {1, "5", %{comment: "5"}},
+    {2, "6", %{comment: "6"}},
+    {3, "7", %{comment: "7"}},
+    {4, "8", %{comment: "8"}},
+    {5, "9", %{comment: "9"}},
+    {6, "10", %{comment: "10"}},
+    {7, "11", %{comment: "11"}},
+    {8, "12", %{comment: "12"}},
+    {9, "13", %{comment: "13"}},
+    {10, "14", %{comment: "14"}},
+    {11, "15", %{comment: "15"}},
+    {12, "16", %{comment: "16"}},
+    {13, "17", %{comment: "17"}},
+    {14, "18", %{comment: "18"}},
+    {15, "19", %{comment: "19"}},
+    {16, "20", %{comment: "20"}},
+    {17, "21", %{comment: "21"}},
+    {18, "22", %{comment: "22"}},
+    {19, "23", %{comment: "23"}},
+    {20, "24", %{comment: "24"}},
+    {21, "25", %{comment: "25"}},
+    {22, "26", %{comment: "26"}},
+    {23, "27", %{comment: "27"}},
+    {24, "28", %{comment: "28"}},
+    {25, "29", %{comment: "29"}},
+    {26, "30", %{comment: "30"}},
+    {27, "31", %{comment: "31"}},
+    {28, "32", %{comment: "32"}},
+    {29, "33", %{comment: "33"}},
+    {30, "34", %{comment: "34"}},
+    {31, "35", %{comment: "35"}},
+    {32, "36", %{comment: "36"}},
+    {33, "37", %{comment: "37"}},
+    {34, "38", %{comment: "38"}}
   ])
 
   type(:exd_data_units, :enum, [
@@ -1203,6 +1517,25 @@ defmodule ExtFit.Profile.Types do
     {30, "triceps_extension"},
     {31, "warm_up"},
     {32, "run"},
+    {33, "bike"},
+    {34, "cardio_sensors", %{comment: "Exercises within workouts that use GPS/sensors rather than rep counting"}},
+    {35, "move"},
+    {36, "pose"},
+    {37, "banded_exercises"},
+    {38, "battle_rope"},
+    {39, "elliptical"},
+    {40, "floor_climb"},
+    {41, "indoor_bike"},
+    {42, "indoor_row"},
+    {43, "ladder"},
+    {44, "sandbag"},
+    {45, "sled"},
+    {46, "sledge_hammer"},
+    {47, "stair_stepper"},
+    {49, "suspension"},
+    {50, "tire"},
+    {52, "run_indoor"},
+    {53, "bike_outdoor"},
     {65534, "unknown"}
   ])
 
@@ -1230,6 +1563,8 @@ defmodule ExtFit.Profile.Types do
     {34, "segment", %{comment: "Read/write/erase. Multiple Files. Directory=Segments"}},
     {35, "segment_list", %{comment: "Read/write/erase. Single File. Directory=Segments"}},
     {40, "exd_configuration", %{comment: "Read/write/erase. Single File. Directory=Settings"}},
+    {66, "tsb_sonar_events", %{comment: "Read/write/erase, multiple files. Directory=Events. Top-Side-Bouy (TSB)."}},
+    {67, "tsb_diver_config", %{comment: "Read/write/erase, single file. Top-Side-Bouy (TSB)."}},
     {247, "mfg_range_min", %{comment: "0xF7 - 0xFE reserved for manufacturer specific file types"}},
     {254, "mfg_range_max", %{comment: "0xF7 - 0xFE reserved for manufacturer specific file types"}}
   ])
@@ -1265,6 +1600,8 @@ defmodule ExtFit.Profile.Types do
     {3, "unknown", %{comment: "lost connection to fitness equipment"}}
   ])
 
+  type(:floor_climb_exercise_name, :uint16, [{0, "floor_climb"}])
+
   type(:flye_exercise_name, :uint16, [
     {0, "cable_crossover"},
     {1, "decline_dumbbell_flye"},
@@ -1275,7 +1612,72 @@ defmodule ExtFit.Profile.Types do
     {6, "single_arm_standing_cable_reverse_flye"},
     {7, "swiss_ball_dumbbell_flye"},
     {8, "arm_rotations"},
-    {9, "hug_a_tree"}
+    {9, "hug_a_tree"},
+    {10, "face_down_incline_reverse_flye"},
+    {11, "incline_reverse_flye"},
+    {12, "rear_delt_fly_wheelchair"}
+  ])
+
+  type(:font_grading_scale, :enum, [
+    {0, "1", %{comment: "1"}},
+    {1, "2", %{comment: "2"}},
+    {2, "3", %{comment: "3"}},
+    {3, "4", %{comment: "4"}},
+    {4, "4_plus", %{comment: "4+"}},
+    {5, "5", %{comment: "5"}},
+    {6, "5_plus", %{comment: "5+"}},
+    {7, "6a", %{comment: "6A"}},
+    {8, "6a_plus", %{comment: "6A+"}},
+    {9, "6b", %{comment: "6B"}},
+    {10, "6b_plus", %{comment: "6B+"}},
+    {11, "6c", %{comment: "6C"}},
+    {12, "6c_plus", %{comment: "6C+"}},
+    {13, "7a", %{comment: "7A"}},
+    {14, "7a_plus", %{comment: "7A+"}},
+    {15, "7b", %{comment: "7B"}},
+    {16, "7b_plus", %{comment: "7B+"}},
+    {17, "7c", %{comment: "7C"}},
+    {18, "7c_plus", %{comment: "7C+"}},
+    {19, "8a", %{comment: "8A"}},
+    {20, "8a_plus", %{comment: "8A+"}},
+    {21, "8b", %{comment: "8B"}},
+    {22, "8b_plus", %{comment: "8B+"}},
+    {23, "8c", %{comment: "8C"}},
+    {24, "8c_plus", %{comment: "8C+"}},
+    {25, "9a", %{comment: "9A"}}
+  ])
+
+  type(:french_grading_scale, :enum, [
+    {0, "1", %{comment: "1"}},
+    {1, "2", %{comment: "2"}},
+    {2, "3", %{comment: "3"}},
+    {3, "4a", %{comment: "4a"}},
+    {4, "4b", %{comment: "4b"}},
+    {5, "4c", %{comment: "4c"}},
+    {6, "5a", %{comment: "5a"}},
+    {7, "5b", %{comment: "5b"}},
+    {8, "5c", %{comment: "5c"}},
+    {9, "6a", %{comment: "6a"}},
+    {10, "6a_plus", %{comment: "6a+"}},
+    {11, "6b", %{comment: "6b"}},
+    {12, "6b_plus", %{comment: "6b+"}},
+    {13, "6c", %{comment: "6c"}},
+    {14, "6c_plus", %{comment: "6c+"}},
+    {15, "7a", %{comment: "7a"}},
+    {16, "7a_plus", %{comment: "7a+"}},
+    {17, "7b", %{comment: "7b"}},
+    {18, "7b_plus", %{comment: "7b+"}},
+    {19, "7c", %{comment: "7c"}},
+    {20, "7c_plus", %{comment: "7c+"}},
+    {21, "8a", %{comment: "8a"}},
+    {22, "8a_plus", %{comment: "8a+"}},
+    {23, "8b", %{comment: "8b"}},
+    {24, "8b_plus", %{comment: "8b+"}},
+    {25, "8c", %{comment: "8c"}},
+    {26, "8c_plus", %{comment: "8c+"}},
+    {27, "9a", %{comment: "9a"}},
+    {28, "9a_plus", %{comment: "9a+"}},
+    {29, "9b", %{comment: "9b"}}
   ])
 
   type(:garmin_product, :uint16, [
@@ -1295,6 +1697,9 @@ defmodule ExtFit.Profile.Types do
     {14, "fr225_single_byte_product_id", %{comment: "fr225 model for HRM ANT+ messaging"}},
     {15, "gen3_bsm_single_byte_product_id", %{comment: "gen3_bsm model for Bike Speed ANT+ messaging"}},
     {16, "gen3_bcm_single_byte_product_id", %{comment: "gen3_bcm model for Bike Cadence ANT+ messaging"}},
+    {22, "hrm_fit_single_byte_product_id"},
+    {23, "hrm_200_single_byte_product_id"},
+    {24, "hrm_600_single_byte_product_id"},
     {255, "OHR", %{comment: "Garmin Wearable Optical Heart Rate Sensor for ANT+ HR Profile Broadcasting"}},
     {473, "fr301_china"},
     {474, "fr301_japan"},
@@ -1517,6 +1922,8 @@ defmodule ExtFit.Profile.Types do
     {3028, "gpsmap66"},
     {3049, "approach_s10"},
     {3066, "vivoactive3m_l"},
+    {3076, "fr245"},
+    {3077, "fr245_music"},
     {3085, "approach_g80"},
     {3092, "edge_130_asia"},
     {3095, "edge_1030_bontrager"},
@@ -1547,6 +1954,7 @@ defmodule ExtFit.Profile.Types do
     {3250, "marq_expedition"},
     {3251, "marq_athlete"},
     {3258, "descent_mk2"},
+    {3282, "fr45"},
     {3284, "gpsmap66i"},
     {3287, "fenix6S_sport"},
     {3288, "fenix6S"},
@@ -1574,6 +1982,7 @@ defmodule ExtFit.Profile.Types do
     {3449, "marq_commander_asia"},
     {3450, "marq_expedition_asia"},
     {3451, "marq_athlete_asia"},
+    {3461, "index_smart_scale_2"},
     {3466, "instinct_solar"},
     {3469, "fr45_asia"},
     {3473, "vivoactive3_daimler"},
@@ -1595,6 +2004,8 @@ defmodule ExtFit.Profile.Types do
     {3570, "edge_1030_plus"},
     {3578, "rally_200", %{comment: "Rally 100/200 Power Meter Series"}},
     {3589, "fr745"},
+    {3596, "venusq_music"},
+    {3599, "venusq_music_v2"},
     {3600, "venusq"},
     {3615, "lily"},
     {3624, "marq_adventurer"},
@@ -1618,10 +2029,11 @@ defmodule ExtFit.Profile.Types do
     {3843, "edge_1040"},
     {3850, "marq_golfer_asia"},
     {3851, "venu2_plus"},
-    {3865, "gnss"},
+    {3865, "gnss", %{comment: "Airoha AG3335M Family"}},
     {3869, "fr55"},
     {3872, "enduro_asia"},
     {3888, "instinct_2"},
+    {3889, "instinct_2s"},
     {3905, "fenix7s"},
     {3906, "fenix7"},
     {3907, "fenix7x"},
@@ -1663,6 +2075,8 @@ defmodule ExtFit.Profile.Types do
     {4135, "tactix7"},
     {4155, "instinct_crossover"},
     {4169, "edge_explore2"},
+    {4222, "descent_mk3"},
+    {4223, "descent_mk3i"},
     {4233, "approach_s70"},
     {4257, "fr265_large"},
     {4258, "fr265_small"},
@@ -1689,11 +2103,74 @@ defmodule ExtFit.Profile.Types do
     {4374, "fenix7s_pro_solar"},
     {4375, "fenix7_pro_solar"},
     {4376, "fenix7x_pro_solar"},
+    {4380, "lily2"},
     {4394, "instinct_2x"},
     {4426, "vivoactive5"},
+    {4432, "fr165"},
+    {4433, "fr165_music"},
+    {4440, "edge_1050"},
     {4442, "descent_t2"},
+    {4446, "hrm_fit"},
     {4472, "marq_gen2_commander"},
+    {4477, "lily_athlete", %{comment: "aka the Lily 2 Active"}},
+    {4525, "rally_x10", %{comment: "Rally 110/210"}},
+    {4532, "fenix8_solar"},
+    {4533, "fenix8_solar_large"},
+    {4534, "fenix8_small"},
+    {4536, "fenix8"},
     {4556, "d2_mach1_pro"},
+    {4565, "fr970"},
+    {4570, "fr570_large"},
+    {4574, "fr570_small"},
+    {4575, "enduro3"},
+    {4583, "instinctE_40mm"},
+    {4584, "instinctE_45mm"},
+    {4585, "instinct3_solar_45mm"},
+    {4586, "instinct3_amoled_45mm"},
+    {4587, "instinct3_amoled_50mm"},
+    {4588, "descent_g2"},
+    {4595, "fenix7_pro_solar_no_wifi"},
+    {4603, "venu_x1"},
+    {4606, "hrm_200"},
+    {4607, "hrm_600"},
+    {4625, "vivoactive6"},
+    {4631, "fenix8_pro"},
+    {4633, "edge_550"},
+    {4634, "edge_850"},
+    {4643, "venu4"},
+    {4644, "venu4s"},
+    {4647, "approachS44"},
+    {4655, "edge_mtb"},
+    {4656, "approachS50"},
+    {4666, "fenix_e"},
+    {4678, "instinct_crossover_amoled"},
+    {4745, "bounce2"},
+    {4759, "instinct3_solar_50mm"},
+    {4775, "tactix8_amoled"},
+    {4776, "tactix8_solar"},
+    {4814, "fr170_music"},
+    {4815, "fr170"},
+    {4825, "approach_j1"},
+    {4874, "approach_s72_43mm"},
+    {4875, "approach_s72_47mm"},
+    {4879, "d2_mach2"},
+    {4916, "fr70_2026"},
+    {4944, "d2_air_x15"},
+    {4952, "fenix9_pro_43mm"},
+    {4953, "fenix9_pro_47mm"},
+    {4954, "fenix9_pro_51mm"},
+    {4955, "fenix9_pro_solar_47mm"},
+    {4956, "fenix9_pro_solar_51mm"},
+    {4962, "edge_1060"},
+    {4970, "edge_explore3"},
+    {4972, "edge_explore3_plus"},
+    {5000, "marq3"},
+    {5019, "cirqa_smart_band"},
+    {5026, "descent_x10"},
+    {5056, "d2_mach2_pro"},
+    {5133, "fenix9_43mm"},
+    {5134, "fenix9", %{comment: "47mm & 57mm"}},
+    {5169, "enduro4"},
     {10007, "sdm4", %{comment: "SDM4 footpod"}},
     {10014, "edge_remote"},
     {20119, "training_center"},
@@ -1703,6 +2180,11 @@ defmodule ExtFit.Profile.Types do
     {30045, "tacx_training_app_android"},
     {30046, "tacx_training_app_ios"},
     {30047, "tacx_training_app_legacy"},
+    {30059, "training_peaks_virtual_ios"},
+    {30060, "training_peaks_virtual_android"},
+    {30061, "training_peaks_virtual_windows"},
+    {30062, "training_peaks_virtual_mac_os"},
+    {30063, "training_peaks_virtual_apple_tv"},
     {65531, "connectiq_simulator"},
     {65532, "android_antplus_plugin"},
     {65534, "connect", %{comment: "Garmin Connect website"}}
@@ -1828,13 +2310,15 @@ defmodule ExtFit.Profile.Types do
     {30, "standing_rear_leg_raise"},
     {31, "weighted_standing_rear_leg_raise"},
     {32, "supine_hip_internal_rotation"},
-    {33, "weighted_supine_hip_internal_rotation"}
+    {33, "weighted_supine_hip_internal_rotation"},
+    {34, "lying_abduction_stretch"}
   ])
 
   type(:hip_swing_exercise_name, :uint16, [
     {0, "single_arm_kettlebell_swing"},
     {1, "single_arm_dumbbell_swing"},
-    {2, "step_out_swing"}
+    {2, "step_out_swing"},
+    {3, "one_arm_swing"}
   ])
 
   type(:hr_type, :enum, [{0, "normal"}, {1, "irregular"}])
@@ -1897,6 +2381,14 @@ defmodule ExtFit.Profile.Types do
     {39, "supine_floor_barre", %{comment: "Deprecated do not use"}}
   ])
 
+  type(:indoor_bike_exercise_name, :uint16, [
+    {0, "air_bike"},
+    {1, "assault_bike"},
+    {3, "stationary_bike"}
+  ])
+
+  type(:indoor_row_exercise_name, :uint16, [{0, "rowing_machine"}])
+
   type(:intensity, :enum, [
     {0, "active"},
     {1, "rest"},
@@ -1906,6 +2398,8 @@ defmodule ExtFit.Profile.Types do
     {5, "interval"},
     {6, "other"}
   ])
+
+  type(:ladder_exercise_name, :uint16, [{0, "agility"}, {1, "speed"}])
 
   type(:language, :enum, [
     {0, "english"},
@@ -2048,7 +2542,14 @@ defmodule ExtFit.Profile.Types do
     {30, "wall_slide"},
     {31, "weighted_wall_slide"},
     {32, "arm_circles"},
-    {33, "shaving_the_head"}
+    {33, "shaving_the_head"},
+    {34, "dumbbell_lateral_raise"},
+    {36, "ring_dip_kipping"},
+    {37, "wall_walk"},
+    {38, "dumbbell_front_raise_wheelchair"},
+    {39, "dumbbell_lateral_raise_wheelchair"},
+    {40, "pole_double_arm_overhead_and_forward_wheelchair"},
+    {41, "pole_straight_arm_overhead_wheelchair"}
   ])
 
   type(:left_right_balance, :uint8, [
@@ -2073,7 +2574,9 @@ defmodule ExtFit.Profile.Types do
     {8, "split_stance_extension"},
     {9, "staggered_stance_good_morning"},
     {10, "swiss_ball_hip_raise_and_leg_curl"},
-    {11, "zercher_good_morning"}
+    {11, "zercher_good_morning"},
+    {12, "band_good_morning"},
+    {13, "bar_good_morning"}
   ])
 
   type(:leg_raise_exercise_name, :uint16, [
@@ -2207,7 +2710,17 @@ defmodule ExtFit.Profile.Types do
     {77, "walking_dumbbell_lunge"},
     {78, "walking_lunge"},
     {79, "weighted_walking_lunge"},
-    {80, "wide_grip_overhead_barbell_split_squat"}
+    {80, "wide_grip_overhead_barbell_split_squat"},
+    {81, "alternating_dumbbell_lunge"},
+    {82, "dumbbell_reverse_lunge"},
+    {83, "overhead_dumbbell_lunge"},
+    {84, "scissor_power_switch"},
+    {85, "dumbbell_overhead_walking_lunge"},
+    {86, "curtsy_lunge"},
+    {87, "weighted_curtsy_lunge"},
+    {88, "weighted_shifting_side_lunge"},
+    {89, "weighted_side_lunge_and_press"},
+    {90, "weighted_side_lunge_jump_off"}
   ])
 
   type(:manufacturer, :uint16, [
@@ -2359,6 +2872,9 @@ defmodule ExtFit.Profile.Types do
     {148, "ezon"},
     {149, "laisi"},
     {150, "myzone"},
+    {151, "abawo"},
+    {152, "bafang"},
+    {153, "luhong_technology"},
     {255, "development"},
     {257, "healthandlife"},
     {258, "lezyne"},
@@ -2431,6 +2947,35 @@ defmodule ExtFit.Profile.Types do
     {325, "aero_sensor"},
     {326, "nike"},
     {327, "magicshine"},
+    {328, "ictrainer"},
+    {329, "absolute_cycling"},
+    {330, "eo_swimbetter"},
+    {331, "mywhoosh"},
+    {332, "ravemen"},
+    {333, "tektro_racing_products"},
+    {334, "darad_innovation_corporation"},
+    {335, "cycloptim"},
+    {337, "runna"},
+    {339, "zepp"},
+    {340, "peloton"},
+    {341, "carv"},
+    {342, "tissot"},
+    {345, "real_velo"},
+    {346, "wetech"},
+    {347, "jespr"},
+    {348, "huawei"},
+    {349, "gotoes"},
+    {350, "cadence_app"},
+    {351, "una_watch"},
+    {352, "tymewear"},
+    {353, "exposure_lights"},
+    {354, "forto_cycling"},
+    {356, "fair_weather_athletics"},
+    {357, "hatch_factory"},
+    {358, "torqano"},
+    {359, "rockbros"},
+    {361, "purple_dog_custom"},
+    {362, "nua"},
     {5759, "actigraphcorp"}
   ])
 
@@ -2457,6 +3002,7 @@ defmodule ExtFit.Profile.Types do
     {9, "power_zone"},
     {10, "met_zone"},
     {12, "sport"},
+    {13, "training_settings"},
     {15, "goal"},
     {18, "session"},
     {19, "lap"},
@@ -2486,6 +3032,7 @@ defmodule ExtFit.Profile.Types do
     {82, "ant_channel_id"},
     {101, "length"},
     {103, "monitoring_info"},
+    {104, "battery"},
     {105, "pad"},
     {106, "slave_device"},
     {127, "connectivity"},
@@ -2537,18 +3084,40 @@ defmodule ExtFit.Profile.Types do
     {269, "spo2_data"},
     {275, "sleep_level"},
     {285, "jump"},
+    {289, "aad_accel_features"},
     {290, "beat_intervals"},
     {297, "respiration_rate"},
+    {302, "hsa_accelerometer_data"},
+    {304, "hsa_step_data"},
+    {305, "hsa_spo2_data"},
+    {306, "hsa_stress_data"},
+    {307, "hsa_respiration_data"},
+    {308, "hsa_heart_rate_data"},
     {312, "split"},
     {313, "split_summary"},
+    {314, "hsa_body_battery_data"},
+    {315, "hsa_event"},
     {317, "climb_pro"},
     {319, "tank_update"},
     {323, "tank_summary"},
     {346, "sleep_assessment"},
+    {364, "tsb_sonar_message_event", %{comment: "Message type for individual sonar event"}},
+    {365, "tsb_settings", %{comment: "Message type for storing Top-Side-Bouy (TSB) Settings"}},
+    {366, "tsb_diver_config", %{comment: "Message type for storing saved Top-Side-Bouy (TSB) Diver Configuration"}},
     {370, "hrv_status_summary"},
     {371, "hrv_value"},
+    {372, "raw_bbi"},
     {375, "device_aux_battery_info"},
+    {376, "hsa_gyroscope_data"},
+    {387, "chrono_shot_session"},
+    {388, "chrono_shot_data"},
+    {389, "hsa_configuration_data"},
     {393, "dive_apnea_alarm"},
+    {398, "skin_temp_overnight"},
+    {409, "hsa_wrist_temperature_data", %{comment: "Message number for the HSA wrist temperature data message"}},
+    {412, "nap_event"},
+    {470, "sleep_disruption_severity_period"},
+    {471, "sleep_disruption_overnight_severity"},
     {65280, "mfg_range_min", %{comment: "0xFF00 - 0xFFFE reserved for manufacturer specific messages"}},
     {65534, "mfg_range_max", %{comment: "0xFF00 - 0xFFFE reserved for manufacturer specific messages"}}
   ])
@@ -2558,6 +3127,117 @@ defmodule ExtFit.Profile.Types do
     {28672, "reserved", %{comment: "reserved (default 0)"}},
     {32768, "selected", %{comment: "message is selected if set"}}
   ])
+
+  type(:move_exercise_name, :uint16, [
+    {0, "arch_and_curl"},
+    {1, "arm_circles_with_ball_band_and_weight"},
+    {2, "arm_stretch"},
+    {3, "back_massage"},
+    {4, "belly_breathing"},
+    {5, "bridge_with_ball"},
+    {6, "diamond_leg_crunch"},
+    {7, "diamond_leg_lift"},
+    {8, "eight_point_shoulder_opener"},
+    {9, "foot_rolling"},
+    {10, "footwork"},
+    {11, "footwork_on_disc"},
+    {12, "forward_fold"},
+    {13, "frog_with_band"},
+    {14, "half_roll_up"},
+    {15, "hamstring_curl"},
+    {16, "hamstring_stretch"},
+    {17, "hip_stretch"},
+    {18, "hug_a_tree_with_ball_band_and_weight"},
+    {19, "knee_circles"},
+    {20, "knee_folds_on_disc"},
+    {21, "lateral_flexion"},
+    {22, "leg_stretch_with_band"},
+    {23, "leg_stretch_with_leg_circles"},
+    {24, "lower_lift_on_disc"},
+    {25, "lunge_squat"},
+    {26, "lunges_with_knee_lift"},
+    {27, "mermaid_stretch"},
+    {28, "neutral_pelvic_position"},
+    {29, "pelvic_clocks_on_disc"},
+    {30, "pilates_plie_squats_parallel_turned_out_flat_and_heels_with_chair"},
+    {31, "piriformis_stretch"},
+    {32, "plank_knee_crosses"},
+    {33, "plank_knee_pulls"},
+    {34, "plank_up_downs"},
+    {35, "prayer_mudra"},
+    {36, "psoas_lunge_stretch"},
+    {37, "ribcage_breathing"},
+    {38, "roll_down"},
+    {39, "roll_up_with_weight_and_band"},
+    {40, "saw"},
+    {41, "scapular_stabilization"},
+    {42, "scissors_on_disc"},
+    {43, "seated_hip_stretchup"},
+    {44, "seated_twist"},
+    {45, "shaving_the_head_with_ball_band_and_weight"},
+    {46, "spinal_twist"},
+    {47, "spinal_twist_stretch"},
+    {48, "spine_stretch_forward"},
+    {49, "squat_open_arm_twist_pose"},
+    {50, "squats_with_ball"},
+    {51, "stand_and_hang"},
+    {52, "standing_side_stretch"},
+    {53, "standing_single_leg_forward_bend_with_it_band_opener"},
+    {54, "straight_leg_crunch_with_leg_lift"},
+    {55, "straight_leg_crunch_with_leg_lift_with_ball"},
+    {56, "straight_leg_crunch_with_legs_crossed"},
+    {57, "straight_leg_crunch_with_legs_crossed_with_ball"},
+    {58, "straight_leg_diagonal_crunch"},
+    {59, "straight_leg_diagonal_crunch_with_ball"},
+    {60, "tailbone_curl"},
+    {61, "throat_lock"},
+    {62, "tick_tock_side_roll"},
+    {63, "twist"},
+    {64, "v_leg_crunches"},
+    {65, "v_sit"},
+    {66, "forward_fold_wheelchair"},
+    {67, "forward_fold_plus_wheelchair"},
+    {68, "arm_circles_low_forward_wheelchair"},
+    {69, "arm_circles_mid_forward_wheelchair"},
+    {70, "arm_circles_high_forward_wheelchair"},
+    {71, "arm_circles_low_backward_wheelchair"},
+    {72, "arm_circles_mid_backward_wheelchair"},
+    {73, "arm_circles_high_backward_wheelchair"},
+    {74, "core_twists_wheelchair"},
+    {75, "arm_raise_wheelchair"},
+    {76, "chest_expand_wheelchair"},
+    {77, "arm_extend_wheelchair"},
+    {78, "forward_bend_wheelchair"},
+    {79, "toe_touch_wheelchair"},
+    {80, "extended_toe_touch_wheelchair"},
+    {81, "seated_arm_circles"},
+    {82, "trunk_rotations"},
+    {83, "seated_trunk_rotations"},
+    {84, "toe_touch"}
+  ])
+
+  type(:nap_period_feedback, :enum, [
+    {0, "none"},
+    {1, "multiple_naps_during_day"},
+    {2, "jetlag_ideal_timing_ideal_duration"},
+    {3, "jetlag_ideal_timing_long_duration"},
+    {4, "jetlag_late_timing_ideal_duration"},
+    {5, "jetlag_late_timing_long_duration"},
+    {6, "ideal_timing_ideal_duration_low_need"},
+    {7, "ideal_timing_ideal_duration_high_need"},
+    {8, "ideal_timing_long_duration_low_need"},
+    {9, "ideal_timing_long_duration_high_need"},
+    {10, "late_timing_ideal_duration_low_need"},
+    {11, "late_timing_ideal_duration_high_need"},
+    {12, "late_timing_long_duration_low_need"},
+    {13, "late_timing_long_duration_high_need"},
+    {14, "ideal_duration_low_need"},
+    {15, "ideal_duration_high_need"},
+    {16, "long_duration_low_need"},
+    {17, "long_duration_high_need"}
+  ])
+
+  type(:nap_source, :enum, [{0, "automatic"}, {1, "manual_device"}, {2, "manual_gc"}])
 
   type(:no_fly_time_mode, :enum, [
     {0, "standard", %{comment: "Standard Diver Alert Network no-fly guidance"}},
@@ -2585,7 +3265,15 @@ defmodule ExtFit.Profile.Types do
     {17, "single_arm_hang_snatch"},
     {18, "single_arm_kettlebell_snatch"},
     {19, "split_jerk"},
-    {20, "squat_clean_and_jerk"}
+    {20, "squat_clean_and_jerk"},
+    {21, "dumbbell_hang_snatch"},
+    {22, "dumbbell_power_clean_and_jerk"},
+    {23, "dumbbell_power_clean_and_push_press"},
+    {24, "dumbbell_power_clean_and_strict_press"},
+    {25, "dumbbell_snatch"},
+    {26, "medicine_ball_clean"},
+    {27, "clean_and_press"},
+    {28, "snatch"}
   ])
 
   type(:plank_exercise_name, :uint16, [
@@ -2723,7 +3411,8 @@ defmodule ExtFit.Profile.Types do
     {131, "bridge_one_leg_bridge"},
     {132, "plank_with_arm_variations"},
     {133, "plank_with_leg_lift"},
-    {134, "reverse_plank_with_leg_pull"}
+    {134, "reverse_plank_with_leg_pull"},
+    {135, "ring_plank_sprawls"}
   ])
 
   type(:plyo_exercise_name, :uint16, [
@@ -2759,7 +3448,131 @@ defmodule ExtFit.Profile.Types do
     {29, "squat_jump_onto_box"},
     {30, "weighted_squat_jump_onto_box"},
     {31, "squat_jumps_in_and_out"},
-    {32, "weighted_squat_jumps_in_and_out"}
+    {32, "weighted_squat_jumps_in_and_out"},
+    {33, "box_jump"},
+    {34, "box_jump_overs"},
+    {35, "box_jump_overs_over_the_box"},
+    {36, "star_jump_squats"},
+    {37, "jump_squat"}
+  ])
+
+  type(:pose_exercise_name, :uint16, [
+    {0, "all_fours"},
+    {1, "ankle_to_knee"},
+    {2, "baby_cobra"},
+    {3, "boat"},
+    {4, "bound_angle"},
+    {5, "bound_seated_single_leg_forward_bend"},
+    {6, "bow"},
+    {7, "bowed_half_moon"},
+    {8, "bridge"},
+    {9, "cat"},
+    {10, "chair"},
+    {11, "childs"},
+    {12, "corpse"},
+    {13, "cow_face"},
+    {14, "cow"},
+    {15, "devotional_warrior"},
+    {16, "dolphin_plank"},
+    {17, "dolphin"},
+    {18, "down_dog_knee_to_nose"},
+    {19, "down_dog_split"},
+    {20, "down_dog_split_open_hip_bent_knee"},
+    {21, "downward_facing_dog"},
+    {22, "eagle"},
+    {23, "easy_seated"},
+    {24, "extended_puppy"},
+    {25, "extended_side_angle"},
+    {26, "fish"},
+    {27, "four_limbed_staff"},
+    {28, "full_split"},
+    {29, "gate"},
+    {30, "half_chair_half_ankle_to_knee"},
+    {31, "half_moon"},
+    {32, "head_to_knee"},
+    {33, "heron"},
+    {34, "heros"},
+    {35, "high_lunge"},
+    {36, "knees_chest_chin"},
+    {37, "lizard"},
+    {38, "locust"},
+    {39, "low_lunge"},
+    {40, "low_lunge_twist"},
+    {41, "low_lunge_with_knee_down"},
+    {42, "mermaid"},
+    {43, "mountain"},
+    {44, "one_legged_downward_facing_pose_open_hip_bent_knee"},
+    {45, "one_legged_pigeon"},
+    {46, "peaceful_warrior"},
+    {47, "plank"},
+    {48, "plow"},
+    {49, "reclined_hand_to_foot"},
+    {50, "revolved_half_moon"},
+    {51, "revolved_head_to_knee"},
+    {52, "revolved_triangle"},
+    {53, "runners_lunge"},
+    {54, "seated_easy_side_bend"},
+    {55, "seated_easy_twist"},
+    {56, "seated_long_leg_forward_bend"},
+    {57, "seated_wide_leg_forward_bend"},
+    {58, "shoulder_stand"},
+    {59, "side_boat"},
+    {60, "side_plank"},
+    {61, "sphinx"},
+    {62, "squat_open_arm_twist"},
+    {63, "squat_palm_press"},
+    {64, "staff"},
+    {65, "standing_arms_up"},
+    {66, "standing_forward_bend_halfway_up"},
+    {67, "standing_forward_bend"},
+    {68, "standing_side_opener"},
+    {69, "standing_single_leg_forward_bend"},
+    {70, "standing_split"},
+    {71, "standing_wide_leg_forward_bend"},
+    {72, "standing_wide_leg_forward_bend_with_twist"},
+    {73, "supine_spinal_twist"},
+    {74, "table_top"},
+    {75, "thread_the_needle"},
+    {76, "thunderbolt"},
+    {77, "thunderbolt_pose_both_sides_arm_stretch"},
+    {78, "tree"},
+    {79, "triangle"},
+    {80, "up_dog"},
+    {81, "upward_facing_plank"},
+    {82, "warrior_one"},
+    {83, "warrior_three"},
+    {84, "warrior_two"},
+    {85, "wheel"},
+    {86, "wide_side_lunge"},
+    {87, "deep_breathing_wheelchair"},
+    {88, "deep_breathing_low_wheelchair"},
+    {89, "deep_breathing_mid_wheelchair"},
+    {90, "deep_breathing_high_wheelchair"},
+    {91, "prayer_wheelchair"},
+    {92, "overhead_prayer_wheelchair"},
+    {93, "cactus_wheelchair"},
+    {94, "breathing_punches_wheelchair"},
+    {95, "breathing_punches_extended_wheelchair"},
+    {96, "breathing_punches_overhead_wheelchair"},
+    {97, "breathing_punches_overhead_and_down_wheelchair"},
+    {98, "breathing_punches_side_wheelchair"},
+    {99, "breathing_punches_extended_side_wheelchair"},
+    {100, "breathing_punches_overhead_side_wheelchair"},
+    {101, "breathing_punches_overhead_and_down_side_wheelchair"},
+    {102, "left_hand_back_wheelchair"},
+    {103, "triangle_wheelchair"},
+    {104, "thread_the_needle_wheelchair"},
+    {105, "neck_flexion_and_extension_wheelchair"},
+    {106, "neck_lateral_flexion_wheelchair"},
+    {107, "spine_flexion_and_extension_wheelchair"},
+    {108, "spine_rotation_wheelchair"},
+    {109, "spine_lateral_flexion_wheelchair"},
+    {110, "alternative_skiing_wheelchair"},
+    {111, "reach_forward_wheelchair"},
+    {112, "warrior_wheelchair"},
+    {113, "reverse_warrior_wheelchair"},
+    {114, "downward_facing_dog_to_cobra"},
+    {115, "seated_cat_cow"}
   ])
 
   type(:power_phase_type, :enum, [
@@ -2767,6 +3580,15 @@ defmodule ExtFit.Profile.Types do
     {1, "power_phase_end_angle"},
     {2, "power_phase_arc_length"},
     {3, "power_phase_center"}
+  ])
+
+  type(:projectile_type, :enum, [
+    {0, "arrow", %{comment: "Arrow projectile type"}},
+    {1, "rifle_cartridge", %{comment: "Rifle cartridge projectile type"}},
+    {2, "pistol_cartridge", %{comment: "Pistol cartridge projectile type"}},
+    {3, "shotshell", %{comment: "Shotshell projectile type"}},
+    {4, "air_rifle_pellet", %{comment: "Air rifle pellet projectile type"}},
+    {5, "other", %{comment: "Other projectile type"}}
   ])
 
   type(:pull_up_exercise_name, :uint16, [
@@ -2808,7 +3630,14 @@ defmodule ExtFit.Profile.Types do
     {35, "weighted_l_pull_up"},
     {36, "suspended_chin_up"},
     {37, "weighted_suspended_chin_up"},
-    {38, "pull_up"}
+    {38, "pull_up"},
+    {39, "chin_up"},
+    {40, "neutral_grip_chin_up"},
+    {41, "weighted_chin_up"},
+    {42, "band_assisted_pull_up"},
+    {43, "neutral_grip_pull_up"},
+    {44, "weighted_neutral_grip_chin_up"},
+    {45, "weighted_neutral_grip_pull_up"}
   ])
 
   type(:push_up_exercise_name, :uint16, [
@@ -2890,7 +3719,19 @@ defmodule ExtFit.Profile.Types do
     {75, "ring_push_up"},
     {76, "weighted_ring_push_up"},
     {77, "push_up"},
-    {78, "pilates_pushup"}
+    {78, "pilates_pushup"},
+    {79, "dynamic_push_up"},
+    {80, "kipping_handstand_push_up"},
+    {81, "shoulder_tapping_push_up"},
+    {82, "biceps_push_up"},
+    {83, "hindu_push_up"},
+    {84, "pike_push_up"},
+    {85, "wide_grip_push_up"},
+    {86, "weighted_biceps_push_up"},
+    {87, "weighted_hindu_push_up"},
+    {88, "weighted_pike_push_up"},
+    {89, "kipping_parallette_handstand_push_up"},
+    {90, "wall_push_up"}
   ])
 
   type(:pwr_zone_calc, :enum, [{0, "custom"}, {1, "percent_ftp"}])
@@ -2943,10 +3784,90 @@ defmodule ExtFit.Profile.Types do
     {30, "weighted_towel_grip_inverted_row"},
     {31, "underhand_grip_cable_row"},
     {32, "v_grip_cable_row"},
-    {33, "wide_grip_seated_cable_row"}
+    {33, "wide_grip_seated_cable_row"},
+    {34, "alternating_dumbbell_row"},
+    {35, "inverted_row"},
+    {36, "row"},
+    {37, "weighted_row"},
+    {38, "indoor_row"},
+    {39, "banded_face_pulls"},
+    {40, "chest_supported_dumbbell_row"},
+    {41, "decline_ring_row"},
+    {42, "elevated_ring_row"},
+    {43, "rdl_bent_over_row_with_barbell_dumbbell"},
+    {44, "ring_row"},
+    {45, "barbell_row"},
+    {46, "bent_over_row_with_barbell"},
+    {47, "bent_over_row_with_dumbell"},
+    {48, "seated_underhand_grip_cable_row"},
+    {49, "trx_inverted_row"},
+    {50, "weighted_inverted_row"},
+    {51, "weighted_trx_inverted_row"},
+    {52, "dumbbell_row_wheelchair"}
   ])
 
-  type(:run_exercise_name, :uint16, [{0, "run"}, {1, "walk"}, {2, "jog"}, {3, "sprint"}])
+  type(:run_exercise_name, :uint16, [
+    {0, "run"},
+    {1, "walk"},
+    {2, "jog"},
+    {3, "sprint"},
+    {4, "run_or_walk"},
+    {5, "speed_walk"},
+    {6, "warm_up"}
+  ])
+
+  type(:run_indoor_exercise_name, :uint16, [{0, "indoor_track_run"}, {1, "treadmill"}])
+
+  type(:sandbag_exercise_name, :uint16, [
+    {0, "around_the_world"},
+    {1, "back_squat"},
+    {2, "bear_crawl_pull_through"},
+    {3, "bear_hug_squat"},
+    {4, "clean"},
+    {5, "clean_and_press"},
+    {6, "curl"},
+    {7, "front_carry"},
+    {8, "front_squat"},
+    {9, "lunge"},
+    {10, "overhead_press"},
+    {11, "plank_pull_through"},
+    {12, "rotational_lunge"},
+    {13, "row"},
+    {14, "russian_twist"},
+    {15, "shouldering"},
+    {16, "shoveling"},
+    {17, "side_lunge"},
+    {18, "sprint"},
+    {19, "zercher_squat"}
+  ])
+
+  type(:saxon_grading_scale, :enum, [
+    {0, "I", %{comment: "I"}},
+    {1, "II", %{comment: "II"}},
+    {2, "III", %{comment: "III"}},
+    {3, "IV", %{comment: "IV"}},
+    {4, "V", %{comment: "V"}},
+    {5, "VI", %{comment: "VI"}},
+    {6, "VII_a", %{comment: "VIIa"}},
+    {7, "VII_b", %{comment: "VIIb"}},
+    {8, "VII_c", %{comment: "VIIc"}},
+    {9, "VIII_a", %{comment: "VIIIa"}},
+    {10, "VIII_b", %{comment: "VIIIb"}},
+    {11, "VIII_c", %{comment: "VIIIc"}},
+    {12, "IX_a", %{comment: "IXa"}},
+    {13, "IX_b", %{comment: "IXb"}},
+    {14, "IX_c", %{comment: "IXc"}},
+    {15, "X_a", %{comment: "Xa"}},
+    {16, "X_b", %{comment: "Xb"}},
+    {17, "X_c", %{comment: "Xc"}},
+    {18, "XI_a", %{comment: "XIa"}},
+    {19, "XI_b", %{comment: "XIb"}},
+    {20, "XI_c", %{comment: "XIc"}},
+    {21, "XII_a", %{comment: "XIIa"}},
+    {22, "XII_b", %{comment: "XIIb"}},
+    {23, "XII_c", %{comment: "XIIc"}}
+  ])
+
   type(:schedule, :enum, [{0, "workout"}, {1, "course"}])
 
   type(:segment_delete_status, :enum, [{0, "do_not_delete"}, {1, "delete_one"}, {2, "delete_all"}])
@@ -2963,8 +3884,12 @@ defmodule ExtFit.Profile.Types do
     {6, "qom"},
     {7, "pr"},
     {8, "goal"},
-    {9, "rival"},
-    {10, "club_leader"}
+    {9, "carrot"},
+    {10, "club_leader"},
+    {11, "rival"},
+    {12, "last"},
+    {13, "recent_best"},
+    {14, "course_record"}
   ])
 
   type(:segment_selection_type, :enum, [{0, "starred"}, {1, "suggested"}])
@@ -3012,7 +3937,14 @@ defmodule ExtFit.Profile.Types do
     {20, "smith_machine_overhead_press"},
     {21, "split_stance_hammer_curl_to_press"},
     {22, "swiss_ball_dumbbell_shoulder_press"},
-    {23, "weight_plate_front_raise"}
+    {23, "weight_plate_front_raise"},
+    {24, "dumbbell_shoulder_press"},
+    {25, "military_press"},
+    {27, "strict_press"},
+    {28, "dumbbell_front_raise"},
+    {29, "dumbbell_curl_to_overhead_press_wheelchair"},
+    {30, "arnold_press_wheelchair"},
+    {31, "overhead_dumbbell_press_wheelchair"}
   ])
 
   type(:shoulder_stability_exercise_name, :uint16, [
@@ -3048,7 +3980,10 @@ defmodule ExtFit.Profile.Types do
     {29, "swiss_ball_w_raise"},
     {30, "weighted_swiss_ball_w_raise"},
     {31, "swiss_ball_y_raise"},
-    {32, "weighted_swiss_ball_y_raise"}
+    {32, "weighted_swiss_ball_y_raise"},
+    {33, "cable_internal_rotation"},
+    {34, "lying_internal_rotation"},
+    {35, "seated_dumbbell_internal_rotation"}
   ])
 
   type(:shrug_exercise_name, :uint16, [
@@ -3068,7 +4003,15 @@ defmodule ExtFit.Profile.Types do
     {13, "weighted_serratus_chair_shrug"},
     {14, "serratus_shrug"},
     {15, "weighted_serratus_shrug"},
-    {16, "wide_grip_jump_shrug"}
+    {16, "wide_grip_jump_shrug"},
+    {17, "wide_grip_barbell_shrug"},
+    {18, "behind_the_back_shrug"},
+    {19, "dumbbell_shrug_wheelchair"},
+    {20, "shrug_wheelchair"},
+    {21, "shrug_arm_down_wheelchair"},
+    {22, "shrug_arm_mid_wheelchair"},
+    {23, "shrug_arm_up_wheelchair"},
+    {24, "upright_row"}
   ])
 
   type(:side, :enum, [{0, "right"}, {1, "left"}])
@@ -3111,8 +4054,23 @@ defmodule ExtFit.Profile.Types do
     {34, "weighted_sit_up"},
     {35, "x_abs"},
     {36, "weighted_x_abs"},
-    {37, "sit_up"}
+    {37, "sit_up"},
+    {38, "ghd_sit_ups"},
+    {39, "sit_up_turkish_get_up"},
+    {40, "russian_twist_on_swiss_ball"}
   ])
+
+  type(:sled_exercise_name, :uint16, [
+    {0, "backward_drag"},
+    {1, "chest_press"},
+    {2, "forward_drag"},
+    {3, "low_push"},
+    {4, "push"},
+    {5, "row"}
+  ])
+
+  type(:sledge_hammer_exercise_name, :uint16, [{0, "lateral_swing"}, {1, "hammer_slam"}])
+  type(:sleep_disruption_severity, :enum, [{0, "none"}, {1, "low"}, {2, "medium"}, {3, "high"}])
 
   type(:sleep_level, :enum, [
     {0, "unmeasurable"},
@@ -3122,6 +4080,55 @@ defmodule ExtFit.Profile.Types do
     {4, "rem"}
   ])
 
+  type(:sonar_heading, :enum, [
+    {0, "north"},
+    {1, "north_east"},
+    {2, "east"},
+    {3, "south_east"},
+    {4, "south"},
+    {5, "south_west"},
+    {6, "west"},
+    {7, "north_west"}
+  ])
+
+  type(:sonar_message_source, :enum, [{0, "dive_app"}, {1, "watch"}])
+  type(:sonar_message_type, :enum, [{0, "emergency_message"}, {1, "canned_message"}])
+
+  type(:sonar_packet_id, :enum, [
+    {0, "xx_ant_id"},
+    {1, "t1_pressure_depth", %{comment: "T1 tank pod messages [1-7]"}},
+    {2, "t1_msg_rly_from_tsb"},
+    {3, "rsvd_3"},
+    {4, "t1_info_resp"},
+    {5, "t1_nav_rly_from_tsb"},
+    {6, "rsvd_6"},
+    {7, "rsvd_7"},
+    {8, "rsvd_8", %{comment: "T1 tank pod messages when watch Tx is available and for future expansion [8-15]"}},
+    {9, "rsvd_9"},
+    {10, "t1_pressure_heart_resp_rate"},
+    {11, "rsvd_11"},
+    {12, "t1_ack_relay"},
+    {13, "rsvd_13"},
+    {14, "rsvd_14"},
+    {15, "rsvd_15"},
+    {16, "tsb_emer_alert", %{comment: "Top Side Box Messages [16-25]"}},
+    {17, "tsb_canned_msg"},
+    {18, "tsb_info_req"},
+    {19, "tsb_nav"},
+    {21, "rsvd_21"},
+    {22, "tsb_ack"},
+    {23, "rsvd_23"},
+    {24, "rsvd_24"},
+    {25, "rsvd_25"},
+    {26, "wch_emer_alert", %{comment: "Watch message [26-31]"}},
+    {27, "wch_canned_msg"},
+    {28, "wch_heart_resp_rate"},
+    {29, "wch_ack"},
+    {30, "rsvd_30"},
+    {31, "rsvd_31"},
+    {32, "gen_debug", %{comment: "Used for logging general debug messages"}}
+  ])
+
   type(:source_type, :enum, [
     {0, "ant", %{comment: "External device connected with ANT"}},
     {1, "antplus", %{comment: "External device connected with ANT+"}},
@@ -3129,6 +4136,13 @@ defmodule ExtFit.Profile.Types do
     {3, "bluetooth_low_energy", %{comment: "External device connected with BLE"}},
     {4, "wifi", %{comment: "External device connected with Wifi"}},
     {5, "local", %{comment: "Onboard device"}}
+  ])
+
+  type(:split_status, :enum, [
+    {0, "failure"},
+    {1, "success"},
+    {2, "climb_attempted"},
+    {3, "climb_completed"}
   ])
 
   type(:split_type, :enum, [
@@ -3212,14 +4226,38 @@ defmodule ExtFit.Profile.Types do
     {46, "jumpmaster"},
     {47, "boxing"},
     {48, "floor_climbing"},
+    {49, "baseball"},
     {53, "diving"},
+    {56, "shooting", %{comment: "Sport Shooting bits, set here for sport_bits alignment"}},
+    {58, "winter_sport"},
+    {59, "grinding", %{comment: "Sailing position, operating manual winches to power boat controls"}},
     {62, "hiit"},
+    {63, "video_gaming"},
     {64, "racket"},
     {65, "wheelchair_push_walk"},
     {66, "wheelchair_push_run"},
     {67, "meditation"},
+    {68, "para_sport"},
+    {69, "disc_golf"},
+    {70, "team_sport"},
+    {71, "cricket"},
+    {72, "rugby"},
+    {73, "hockey"},
+    {74, "lacrosse"},
+    {75, "volleyball"},
     {76, "water_tubing"},
     {77, "wakesurfing"},
+    {78, "water_sport"},
+    {79, "archery"},
+    {80, "mixed_martial_arts"},
+    {81, "motor_sports"},
+    {82, "snorkeling"},
+    {83, "dance"},
+    {84, "jump_rope"},
+    {85, "pool_apnea"},
+    {86, "mobility"},
+    {87, "geocaching"},
+    {88, "canoeing"},
     {254, "all", %{comment: "All is for goals only to include all sports."}}
   ])
 
@@ -3395,8 +4433,19 @@ defmodule ExtFit.Profile.Types do
     {88, "squat_and_side_kick"},
     {89, "squat_jumps_in_n_out"},
     {90, "pilates_plie_squats_parallel_turned_out_flat_and_heels"},
-    {91, "releve_straight_leg_and_knee_bent_with_one_leg_variation"}
+    {91, "releve_straight_leg_and_knee_bent_with_one_leg_variation"},
+    {92, "alternating_box_dumbbell_step_ups"},
+    {93, "dumbbell_overhead_squat_single_arm"},
+    {94, "dumbbell_squat_snatch"},
+    {95, "medicine_ball_squat"},
+    {97, "wall_ball_squat_and_press"},
+    {98, "squat_american_swing"},
+    {100, "air_squat"},
+    {101, "dumbbell_thrusters"},
+    {102, "overhead_barbell_squat"}
   ])
+
+  type(:stair_stepper_exercise_name, :uint16, [{0, "stair_stepper"}])
 
   type(:stroke_type, :enum, [
     {0, "no_event"},
@@ -3472,19 +4521,40 @@ defmodule ExtFit.Profile.Types do
        comment: "Used for events where participants run, crawl through mud, climb over walls, etc."
      }},
     {62, "breathing"},
+    {63, "ccr_diving", %{comment: "Diving w/ closed circuit rebreather"}},
     {65, "sail_race", %{comment: "Sailing"}},
+    {66, "expedition", %{comment: "Generic"}},
     {67, "ultra", %{comment: "Ultramarathon"}},
     {68, "indoor_climbing", %{comment: "Climbing"}},
     {69, "bouldering", %{comment: "Climbing"}},
     {70, "hiit", %{comment: "High Intensity Interval Training"}},
+    {71, "indoor_grinding", %{comment: "Sailing position, operating manual winches to power boat controls"}},
+    {72, "hunting_with_dogs", %{comment: "Hunting"}},
     {73, "amrap", %{comment: "HIIT"}},
     {74, "emom", %{comment: "HIIT"}},
     {75, "tabata", %{comment: "HIIT"}},
+    {77, "esport", %{comment: "Video Gaming, Cycling, etc."}},
+    {78, "triathlon", %{comment: "Multisport"}},
+    {79, "duathlon", %{comment: "Multisport"}},
+    {80, "brick", %{comment: "Multisport"}},
+    {81, "swim_run", %{comment: "Multisport"}},
+    {82, "adventure_race", %{comment: "Multisport/Running"}},
+    {83, "trucker_workout", %{comment: "DEZL trucker workout training sport"}},
     {84, "pickleball", %{comment: "Racket"}},
     {85, "padel", %{comment: "Racket"}},
     {86, "indoor_wheelchair_walk"},
     {87, "indoor_wheelchair_run"},
     {88, "indoor_hand_cycling"},
+    {90, "field", %{comment: "Hockey"}},
+    {91, "ice", %{comment: "Hockey"}},
+    {92, "ultimate", %{comment: "Disc"}},
+    {93, "platform", %{comment: "Racket"}},
+    {94, "squash", %{comment: "Racket"}},
+    {95, "badminton", %{comment: "Racket"}},
+    {96, "racquetball", %{comment: "Racket"}},
+    {97, "table_tennis", %{comment: "Racket"}},
+    {98, "overland"},
+    {99, "trolling_motor", %{comment: "Generic"}},
     {110, "fly_canopy", %{comment: "Flying"}},
     {111, "fly_paraglide", %{comment: "Flying"}},
     {112, "fly_paramotor", %{comment: "Flying"}},
@@ -3495,6 +4565,13 @@ defmodule ExtFit.Profile.Types do
     {117, "fly_wx", %{comment: "Flying"}},
     {118, "fly_vfr", %{comment: "Flying"}},
     {119, "fly_ifr", %{comment: "Flying"}},
+    {121, "dynamic_apnea"},
+    {123, "enduro", %{comment: "Cycling"}},
+    {124, "rucking", %{comment: "Hiking"}},
+    {125, "rally", %{comment: "Motor sports"}},
+    {126, "pool_triathlon", %{comment: "Multisport"}},
+    {127, "e_bike_enduro", %{comment: "Cycling"}},
+    {147, "station", %{comment: "Multisport"}},
     {254, "all"}
   ])
 
@@ -3509,6 +4586,44 @@ defmodule ExtFit.Profile.Types do
     {128, "half_horizontal_top_split"}
   ])
 
+  type(:suspension_exercise_name, :uint16, [
+    {0, "chest_fly"},
+    {1, "chest_press"},
+    {2, "crunch"},
+    {3, "curl"},
+    {4, "dip"},
+    {5, "face_pull"},
+    {6, "glute_bridge"},
+    {7, "hamstring_curl"},
+    {8, "hip_drop"},
+    {9, "inverted_row"},
+    {10, "knee_drive_jump"},
+    {11, "knee_to_chest"},
+    {12, "lat_pullover"},
+    {13, "lunge"},
+    {14, "mountain_climber"},
+    {15, "pendulum"},
+    {16, "pike"},
+    {17, "plank"},
+    {18, "power_pull"},
+    {19, "pull_up"},
+    {20, "push_up"},
+    {21, "reverse_mountain_climber"},
+    {22, "reverse_plank"},
+    {23, "rollout"},
+    {24, "row"},
+    {25, "side_lunge"},
+    {26, "side_plank"},
+    {27, "single_leg_deadlift"},
+    {28, "single_leg_squat"},
+    {29, "sit_up"},
+    {30, "split"},
+    {31, "squat"},
+    {32, "squat_jump"},
+    {33, "tricep_press"},
+    {34, "y_fly"}
+  ])
+
   type(:swim_stroke, :enum, [
     {0, "freestyle"},
     {1, "backstroke"},
@@ -3520,7 +4635,12 @@ defmodule ExtFit.Profile.Types do
      %{
        comment:
          "IM is a mixed interval containing the same number of lengths for each of: Butterfly, Backstroke, Breaststroke, Freestyle, swam in that order."
-     }}
+     }},
+    {7, "im_by_round",
+     %{
+       comment: "For repeated workout steps, a new individual medly stroke is used for each round."
+     }},
+    {8, "rimo", %{comment: "Reverse IM Order"}}
   ])
 
   type(:switch, :enum, [{0, "off"}, {1, "on"}, {2, "auto"}])
@@ -3646,6 +4766,7 @@ defmodule ExtFit.Profile.Types do
   ])
 
   type(:timer_trigger, :enum, [{0, "manual"}, {1, "auto"}, {2, "fitness_equipment"}])
+  type(:tire_exercise_name, :uint16, [{0, "flip"}])
 
   type(:tissue_model_type, :enum, [
     {0, "zhl_16c", %{comment: "Buhlmann's decompression algorithm, version C"}}
@@ -3666,7 +4787,14 @@ defmodule ExtFit.Profile.Types do
     {9, "squat_plank_push_up"},
     {10, "weighted_squat_plank_push_up"},
     {11, "standing_t_rotation_balance"},
-    {12, "weighted_standing_t_rotation_balance"}
+    {12, "weighted_standing_t_rotation_balance"},
+    {13, "barbell_burpee"},
+    {15, "burpee_box_jump_over_yes_literally_jumping_over_the_box"},
+    {16, "burpee_box_jump_step_up_over"},
+    {17, "lateral_barbell_burpee"},
+    {18, "total_body_burpee_over_bar"},
+    {19, "burpee_box_jump_over"},
+    {20, "burpee_wheelchair"}
   ])
 
   type(:triceps_extension_exercise_name, :uint16, [
@@ -3710,7 +4838,11 @@ defmodule ExtFit.Profile.Types do
     {37, "weighted_tabletop_dip"},
     {38, "triceps_extension_on_floor"},
     {39, "triceps_pressdown"},
-    {40, "weighted_dip"}
+    {40, "weighted_dip"},
+    {41, "alternating_dumbbell_lying_triceps_extension"},
+    {42, "triceps_press"},
+    {43, "dumbbell_kickback_wheelchair"},
+    {44, "overhead_dumbbell_triceps_extension_wheelchair"}
   ])
 
   type(:turn_type, :enum, [
@@ -3754,6 +4886,37 @@ defmodule ExtFit.Profile.Types do
     {37, "icon_idx_cnt"}
   ])
 
+  type(:uiaa_grading_scale, :enum, [
+    {0, "I", %{comment: "I"}},
+    {1, "II", %{comment: "II"}},
+    {2, "III", %{comment: "III"}},
+    {3, "IV_minus", %{comment: "IV-"}},
+    {4, "IV", %{comment: "IV"}},
+    {5, "IV_plus", %{comment: "IV+"}},
+    {6, "V_minus", %{comment: "V-"}},
+    {7, "V", %{comment: "V"}},
+    {8, "V_plus", %{comment: "V+"}},
+    {9, "VI_minus", %{comment: "VI-"}},
+    {10, "VI", %{comment: "VI"}},
+    {11, "VI_plus", %{comment: "VI+"}},
+    {12, "VII_minus", %{comment: "VII-"}},
+    {13, "VII", %{comment: "VII"}},
+    {14, "VII_plus", %{comment: "VII+"}},
+    {15, "VIII_minus", %{comment: "VIII-"}},
+    {16, "VIII", %{comment: "VIII"}},
+    {17, "VIII_plus", %{comment: "VIII+"}},
+    {18, "IX_minus", %{comment: "IX-"}},
+    {19, "IX", %{comment: "IX"}},
+    {20, "IX_plus", %{comment: "IX+"}},
+    {21, "X_minus", %{comment: "X-"}},
+    {22, "X", %{comment: "X"}},
+    {23, "X_plus", %{comment: "X+"}},
+    {24, "XI_minus", %{comment: "XI-"}},
+    {25, "XI", %{comment: "XI"}},
+    {26, "XI_plus", %{comment: "XI+"}},
+    {27, "XII_minus", %{comment: "XII-"}}
+  ])
+
   type(:user_local_id, :uint16, [
     {0, "local_min"},
     {15, "local_max"},
@@ -3763,7 +4926,29 @@ defmodule ExtFit.Profile.Types do
     {65534, "portable_max"}
   ])
 
-  type(:version, :uint16, [{0, "patch"}, {21, "major"}, {126, "minor"}])
+  type(:vermin_grading_scale, :enum, [
+    {0, "vb", %{comment: "VB"}},
+    {1, "v0", %{comment: "V0"}},
+    {2, "v1", %{comment: "V1"}},
+    {3, "v2", %{comment: "V2"}},
+    {4, "v3", %{comment: "V3"}},
+    {5, "v4", %{comment: "V4"}},
+    {6, "v5", %{comment: "V5"}},
+    {7, "v6", %{comment: "V6"}},
+    {8, "v7", %{comment: "V7"}},
+    {9, "v8", %{comment: "V8"}},
+    {10, "v9", %{comment: "V9"}},
+    {11, "v10", %{comment: "V10"}},
+    {12, "v11", %{comment: "V11"}},
+    {13, "v12", %{comment: "V12"}},
+    {14, "v13", %{comment: "V13"}},
+    {15, "v14", %{comment: "V14"}},
+    {16, "v15", %{comment: "V15"}},
+    {17, "v16", %{comment: "V16"}},
+    {18, "v17", %{comment: "V17"}}
+  ])
+
+  type(:version, :uint16, [{0, "patch"}, {21, "major"}, {222, "minor"}])
 
   type(:warm_up_exercise_name, :uint16, [
     {0, "quadruped_rocking"},
@@ -3796,7 +4981,67 @@ defmodule ExtFit.Profile.Types do
     {27, "walking_knee_hugs"},
     {28, "walking_leg_cradles"},
     {29, "walkout"},
-    {30, "walkout_from_push_up_position"}
+    {30, "walkout_from_push_up_position"},
+    {31, "biceps_stretch"},
+    {32, "glutes_stretch"},
+    {33, "standing_hamstring_stretch"},
+    {34, "stretch_90_90"},
+    {35, "stretch_abs"},
+    {36, "stretch_butterfly"},
+    {37, "stretch_calf"},
+    {38, "stretch_cat_cow"},
+    {39, "stretch_childs_pose"},
+    {40, "stretch_cobra"},
+    {41, "stretch_forearms"},
+    {42, "stretch_forward_glutes"},
+    {43, "stretch_front_split"},
+    {44, "stretch_hamstring"},
+    {45, "stretch_hip_flexor_and_quad"},
+    {46, "stretch_lat"},
+    {47, "stretch_levator_scapulae"},
+    {48, "stretch_lunge_with_spinal_twist"},
+    {49, "stretch_lunging_hip_flexor"},
+    {50, "stretch_lying_abduction"},
+    {51, "stretch_lying_it_band"},
+    {52, "stretch_lying_knee_to_chest"},
+    {53, "stretch_lying_piriformis"},
+    {54, "stretch_lying_spinal_twist"},
+    {55, "stretch_neck"},
+    {56, "stretch_obliques"},
+    {57, "stretch_over_under_shoulder"},
+    {58, "stretch_pectoral"},
+    {59, "stretch_pigeon_pose"},
+    {60, "stretch_piriformis"},
+    {61, "stretch_quad"},
+    {62, "stretch_scorpion"},
+    {63, "stretch_shoulder"},
+    {64, "stretch_side"},
+    {65, "stretch_side_lunge"},
+    {66, "stretch_side_split"},
+    {67, "stretch_standing_it_band"},
+    {68, "stretch_straddle"},
+    {69, "stretch_triceps"},
+    {70, "stretch_wall_chest_and_shoulder"},
+    {71, "neck_rotations_wheelchair"},
+    {72, "half_kneeling_arm_rotation"},
+    {73, "three_way_ankle_mobilization"},
+    {74, "ninety_ninety_hip_switch", %{comment: "90_90_hip_switch"}},
+    {75, "active_frog"},
+    {76, "shoulder_sweeps"},
+    {77, "ankle_lunges"},
+    {78, "back_roll_foam_roller"},
+    {79, "bear_crawl"},
+    {80, "latissimus_dorsi_foam_roll"},
+    {81, "reverse_t_hip_opener"},
+    {82, "shoulder_rolls"},
+    {83, "chest_openers"},
+    {84, "triceps_stretch"},
+    {85, "upper_back_stretch"},
+    {86, "hip_circles"},
+    {87, "ankle_stretch"},
+    {88, "marching_in_place"},
+    {89, "triceps_stretch_wheelchair"},
+    {90, "upper_back_stretch_wheelchair"}
   ])
 
   type(:watchface_mode, :enum, [{0, "digital"}, {1, "analog"}, {2, "connect_iq"}, {3, "disabled"}])
@@ -4008,6 +5253,79 @@ defmodule ExtFit.Profile.Types do
 
   type(:workout_hr, :uint32, [{100, "bpm_offset"}])
   type(:workout_power, :uint32, [{1000, "watts_offset"}])
+
+  type(:yds_grading_scale, :enum, [
+    {0, "5_1", %{comment: "5.1"}},
+    {1, "5_2", %{comment: "5.2"}},
+    {2, "5_3", %{comment: "5.3"}},
+    {3, "5_4", %{comment: "5.4"}},
+    {4, "5_5", %{comment: "5.5"}},
+    {5, "5_6", %{comment: "5.6"}},
+    {6, "5_7", %{comment: "5.7"}},
+    {7, "5_8", %{comment: "5.8"}},
+    {8, "5_9", %{comment: "5.9"}},
+    {9, "5_10", %{comment: "5.1"}},
+    {10, "5_10a", %{comment: "5.10a"}},
+    {11, "5_10b", %{comment: "5.10b"}},
+    {12, "5_10c", %{comment: "5.10c"}},
+    {13, "5_10d", %{comment: "5.10d"}},
+    {14, "5_11", %{comment: "5.11"}},
+    {15, "5_11a", %{comment: "5.11a"}},
+    {16, "5_11b", %{comment: "5.11b"}},
+    {17, "5_11c", %{comment: "5.11c"}},
+    {18, "5_11d", %{comment: "5.11d"}},
+    {19, "5_12", %{comment: "5.12"}},
+    {20, "5_12a", %{comment: "5.12a"}},
+    {21, "5_12b", %{comment: "5.12b"}},
+    {22, "5_12c", %{comment: "5.12c"}},
+    {23, "5_12d", %{comment: "5.12d"}},
+    {24, "5_13", %{comment: "5.13"}},
+    {25, "5_13a", %{comment: "5.13a"}},
+    {26, "5_13b", %{comment: "5.13b"}},
+    {27, "5_13c", %{comment: "5.13c"}},
+    {28, "5_13d", %{comment: "5.13d"}},
+    {29, "5_14", %{comment: "5.14"}},
+    {30, "5_14a", %{comment: "5.14a"}},
+    {31, "5_14b", %{comment: "5.14b"}},
+    {32, "5_14c", %{comment: "5.14c"}},
+    {33, "5_14d", %{comment: "5.14d"}},
+    {34, "5_15", %{comment: "5.15"}},
+    {35, "5_15a", %{comment: "5.15a"}},
+    {36, "5_15b", %{comment: "5.15b"}},
+    {37, "5_15c", %{comment: "5.15c"}},
+    {38, "5_15d", %{comment: "5.15d"}},
+    {39, "5_1_minus", %{comment: "5.1-"}},
+    {40, "5_1_plus", %{comment: "5.1+"}},
+    {41, "5_2_minus", %{comment: "5.2-"}},
+    {42, "5_2_plus", %{comment: "5.2+"}},
+    {43, "5_3_minus", %{comment: "5.3-"}},
+    {44, "5_3_plus", %{comment: "5.3+"}},
+    {45, "5_4_minus", %{comment: "5.4-"}},
+    {46, "5_4_plus", %{comment: "5.4+"}},
+    {47, "5_5_minus", %{comment: "5.5-"}},
+    {48, "5_5_plus", %{comment: "5.5+"}},
+    {49, "5_6_minus", %{comment: "5.6-"}},
+    {50, "5_6_plus", %{comment: "5.6+"}},
+    {51, "5_7_minus", %{comment: "5.7-"}},
+    {52, "5_7_plus", %{comment: "5.7+"}},
+    {53, "5_8_minus", %{comment: "5.8-"}},
+    {54, "5_8_plus", %{comment: "5.8+"}},
+    {55, "5_9_minus", %{comment: "5.9-"}},
+    {56, "5_9_plus", %{comment: "5.9+"}},
+    {57, "5_10_minus", %{comment: "5.10-"}},
+    {58, "5_10_plus", %{comment: "5.10+"}},
+    {59, "5_11_minus", %{comment: "5.11-"}},
+    {60, "5_11_plus", %{comment: "5.11+"}},
+    {61, "5_12_minus", %{comment: "5.12-"}},
+    {62, "5_12_plus", %{comment: "5.12+"}},
+    {63, "5_13_minus", %{comment: "5.13-"}},
+    {64, "5_13_plus", %{comment: "5.13+"}},
+    {65, "5_14_minus", %{comment: "5.14-"}},
+    {66, "5_14_plus", %{comment: "5.14+"}},
+    {67, "5_15_minus", %{comment: "5.15-"}},
+    {68, "5_15_plus", %{comment: "5.15+"}}
+  ])
+
   @doc "Shortcut to quickly get common message num without going through mesg type\n"
   @spec mesg_num(:hr | :file_id | :field_description | :developer_data_id) :: integer
   def mesg_num(:file_id) do
