@@ -14,7 +14,29 @@ defmodule ExtFit.DecodeTest do
 
   doctest Decode
 
-  @files __DIR__ |> Path.join("../support/files") |> Path.expand()
+  @files ExtFit.Fixtures.dir()
+
+  @fit_files ExtFit.Fixtures.top_level()
+  @invalid_files ExtFit.Fixtures.invalid()
+
+  # Fixtures left out of the decode invariants, and why. Each one must still fail to decode.
+  @invariants_skipped %{
+    "strava-android-app-201.10-b1218918.fit" =>
+      "decoding stops at an undefined local message (Missing mesg num: 9), pinned in its own test"
+  }
+
+  # What Decode.decode/1 does today with each file in invalid/: {:ok, record count, FitCrc records'
+  # {crc, matched}}, {:error, message, record count, bytes left} or {:raise, exception}. The owner of
+  # framing and error handling may change these outcomes deliberately, the pin is updated with it.
+  @invalid_outcomes %{
+    "activity-activity-filecrc.fit" => {:ok, 68, [{41_429, nil}, {45_525, nil}]},
+    "activity-filecrc.fit" => {:ok, 34, [{45_525, nil}]},
+    "activity-settings-corruptheader.fit" =>
+      {:raise, %FunctionClauseError{module: Decode, function: :read_fit_header, arity: 2}},
+    "activity-settings-nodata.fit" => {:error, "couldn't read definition", 34, 2},
+    "activity-unexpected-eof.fit" => {:raise, %MatchError{term: ""}},
+    "elemnt-bolt-no-application-id-inside-developer-data-id.fit" => {:ok, 190, [{7039, nil}]}
+  }
 
   test "reads Activity.fit file" do
     filename = "Activity.fit"
@@ -229,7 +251,8 @@ defmodule ExtFit.DecodeTest do
         <<0x40, 0, 0, 207::16-little, 1, 3, 1, 2>>,
         # developer_data_id data: developer index 0
         <<0x00, 0>>,
-        # field_description (206) definition, local message 1: developer_data_index, field_definition_number, fit_base_type_id
+        # field_description (206) definition, local message 1: developer_data_index,
+        # field_definition_number, fit_base_type_id
         <<0x41, 0, 0, 206::16-little, 3, 0, 1, 2, 1, 1, 2, 2, 1, 2>>,
         # field_description data: developer 0, field number 0, base type uint8
         <<0x01, 0, 0, 2>>,
@@ -301,6 +324,42 @@ defmodule ExtFit.DecodeTest do
                {:time_created, ~U[2021-09-27 15:13:02Z]}
              ]
            ]
+  end
+
+  for filename <- @invalid_files do
+    test "invalid/#{filename} decodes to its pinned outcome" do
+      filename = unquote(filename)
+
+      assert Map.has_key?(@invalid_outcomes, filename), "add invalid/#{filename} to @invalid_outcomes"
+      assert decode_outcome(read_file("invalid/" <> filename)) == @invalid_outcomes[filename]
+    end
+  end
+
+  test "invalid outcome entries name a file in invalid/" do
+    assert Map.keys(@invalid_outcomes) -- @invalid_files == []
+  end
+
+  for filename <- @fit_files -- Map.keys(@invariants_skipped) do
+    test "#{filename} decodes from header to crc with contiguous chunks under every option set" do
+      file = read_file(unquote(filename))
+
+      for opts <- [[], [expand_components: false], [processors: []]] do
+        records = ok_records(unquote(filename), opts, Decode.decode(file, opts))
+
+        assert %FitHeader{} = hd(records), "#{unquote(filename)} with #{inspect(opts)}: no header first"
+        assert %FitCrc{} = List.last(records), "#{unquote(filename)} with #{inspect(opts)}: no crc last"
+        assert chunk_gaps(records, file) == [], "#{unquote(filename)} with #{inspect(opts)}: chunk gaps"
+      end
+    end
+  end
+
+  test "invariant skip entries name a fixture that still fails to decode" do
+    stale =
+      for filename <- Map.keys(@invariants_skipped),
+          filename not in @fit_files or match?({:ok, _}, filename |> read_file() |> Decode.decode()),
+          do: filename
+
+    assert stale == []
   end
 
   test "match values for GPS" do
@@ -377,19 +436,11 @@ defmodule ExtFit.DecodeTest do
   test "chunks cover developer-data definitions and point at each record's header byte" do
     file = read_file("20170518-191602-1740899583.fit")
     records = Decode.decode!(file)
-    chunks = Enum.map(records, & &1.__chunk__)
 
     for %{__chunk__: %Chunk{offset: offset}} = record <- records,
         is_struct(record, FitDefinition) or is_struct(record, FitData) do
       assert record_header_matches?(record, :binary.at(file, offset)), "header mismatch at offset #{offset}"
     end
-
-    for [chunk, next] <- Enum.chunk_every(chunks, 2, 1, :discard) do
-      assert chunk.offset + chunk.size == next.offset
-    end
-
-    last_chunk = List.last(chunks)
-    assert last_chunk.offset + last_chunk.size == byte_size(file)
 
     assert %Chunk{offset: 2130, size: 46} =
              Enum.find_value(records, fn
@@ -433,6 +484,30 @@ defmodule ExtFit.DecodeTest do
     File.close(file)
 
     data
+  end
+
+  defp decode_outcome(data) do
+    case Decode.decode(data) do
+      {:ok, records} -> {:ok, length(records), for(%FitCrc{} = crc <- records, do: {crc.crc, crc.matched})}
+      {:error, message, records, rest} -> {:error, message, length(records), byte_size(rest)}
+    end
+  rescue
+    error -> {:raise, error}
+  end
+
+  defp ok_records(_filename, _opts, {:ok, records}), do: records
+
+  defp ok_records(filename, opts, {:error, message, _records, _rest}),
+    do: flunk("#{filename} with #{inspect(opts)} failed to decode: #{message}")
+
+  # {end, next start} for every chunk boundary that isn't shared: the first chunk starts at 0, each
+  # next one where the previous one ends, and the last one ends at the end of the file.
+  defp chunk_gaps(records, file) do
+    chunks = Enum.map(records, & &1.__chunk__)
+    ends = [0 | Enum.map(chunks, &(&1.offset + &1.size))]
+    starts = Enum.map(chunks, & &1.offset) ++ [byte_size(file)]
+
+    for {chunk_end, next_start} <- Enum.zip(ends, starts), chunk_end != next_start, do: {chunk_end, next_start}
   end
 
   defp record_header_matches?(%FitDefinition{} = definition, byte) do

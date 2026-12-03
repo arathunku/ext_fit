@@ -33,7 +33,8 @@ optional argument). Run them from the repository root.
    `FitCSVTool.jar` to `sdks/fit-sdk-{{version}}/java` (both git ignored)
 1. Run `scripts/profile-xlsx-as-csv`. This uses LibreOffice to convert `xlsx` to `csv` in
    `sdks/profile-{{version}}`
-1. Generate new profile files with `scripts/gen-profile`
+1. Generate new profile files with `scripts/gen-profile`. `test/ext_fit/profile_test.exs` fails when the
+   generated profile drifts from the Profile CSVs
 1. Delete `test/support/files/*.csv` and run `scripts/generate-dumps-for-test-files` so tests compare
    against the new FitCSVTool. `strava-android-app-201.10-b1218918` reports `FAILED`: FitCSVTool can't
    convert it, and the CSV compare test skips it
@@ -54,6 +55,13 @@ Requires [`Nix` package manager](https://nixos.org/).
     - install [fitdump](https://github.com/dtcooper/python-fitparse) for `fitdump` command
 
 1. Run `scripts/generate-dumps-for-test-files`, this will use official fit2csv tool to dump `.csv` file,
+
+Tests pick up every top-level `.fit` file automatically: `test/ext_fit/decode_test.exs` decodes it with
+each option set and checks the chunk layout, and `test/ext_fit/decode_csv_compare_test.exs` compares it
+with its FitCSVTool `.csv`. A file FitCSVTool can't convert needs a `@csv_skipped` entry with the
+reason instead of a CSV. A file that can't decode cleanly needs an `@invariants_skipped` entry with a
+reason in `decode_test.exs` (and is still pinned by its own test). A file in `test/support/files/invalid`
+needs an `@invalid_outcomes` entry in `decode_test.exs` pinning what decoding it does.
 
 ### Performance
 

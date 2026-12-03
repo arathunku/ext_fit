@@ -12,7 +12,7 @@ defmodule ExtFit.DecodeCsvCompareTest do
 
   require Logger
 
-  @files __DIR__ |> Path.join("../support/files") |> Path.expand()
+  @files ExtFit.Fixtures.dir()
 
   @test_focus_file System.get_env("EXT_FIT_FOCUS_FILE")
 
@@ -22,44 +22,12 @@ defmodule ExtFit.DecodeCsvCompareTest do
 
   @processors [Processor.DefaultProcessor]
 
-  @test_valid_files [
-    "2023-06-04-garmin-955-running.fit",
-    "2013-02-06-12-11-14.fit",
-    "2015-10-13-08-43-15.fit",
-    "20170518-191602-1740899583.fit",
-    "Activity.fit",
-    "DeveloperData.fit",
-    "Edge810-Vector-2013-08-16-15-35-10.fit",
-    "MonitoringFile.fit",
-    "Settings.fit",
-    "Settings2.fit",
-    "WeightScaleMultiUser.fit",
-    "WeightScaleSingleUser.fit",
-    "WorkoutCustomTargetValues.fit",
-    "WorkoutIndividualSteps.fit",
-    "WorkoutRepeatGreaterThanStep.fit",
-    "WorkoutRepeatSteps.fit",
-    "activity-large-fenxi2-multisport.fit",
-    "activity-settings.fit",
-    "activity-small-fenix2-run.fit",
-    "antfs-dump.63.fit",
-    "avg-speed.fit",
-    "compressed-speed-distance.fit",
-    "coros-pace-2-cycling-misaligned-fields.fit",
-    "developer-types-sample.fit",
-    "event_timestamp.fit",
-    "garmin-edge-500-activity.fit",
-    "garmin-edge-820-bike.fit",
-    "garmin-fenix-5-bike.fit",
-    "garmin-fenix-5-run.fit",
-    "garmin-fenix-5-walk.fit",
-    "garmin-fr935-cr.fit",
-    "null_compressed_speed_dist.fit",
-    "sample-activity-indoor-trainer.fit",
-    "sample-activity.fit"
-    # skip strava, FitCSVTool fails on it, it's invalid at the end
-    # "strava-android-app-201.10-b1218918.fit"
-  ]
+  @fit_files ExtFit.Fixtures.top_level()
+
+  # Fixtures without a CSV to compare with, and why.
+  @csv_skipped %{"strava-android-app-201.10-b1218918.fit" => "FitCSVTool can't convert it"}
+
+  @compared_files @fit_files -- Map.keys(@csv_skipped)
 
   # local_timestamp -> it's converted to timezone by default but fit's CSV is timestamp int
   @dropped_fields ~w(local_timestamp unknown)
@@ -84,11 +52,15 @@ defmodule ExtFit.DecodeCsvCompareTest do
     %{file: "null_compressed_speed_dist.fit", message: "record", field: "enhanced_speed", bug: 8}
   ]
 
-  @test_valid_files
+  @compared_files
   |> Enum.filter(&(!@test_focus_file || &1 == @test_focus_file))
   |> Enum.map(fn filename ->
     test "ensures #{filename} is matching output from other tools" do
       filename = unquote(filename)
+
+      assert File.exists?(csv_path(filename)),
+             "#{csv_path(filename)} is missing, run scripts/generate-dumps-for-test-files or add " <>
+               "#{filename} to @csv_skipped"
 
       records = decode_records(filename)
       fit2csv = csv_rows(filename)
@@ -132,7 +104,12 @@ defmodule ExtFit.DecodeCsvCompareTest do
   end
 
   test "known bug entries name a file that is compared" do
-    assert Enum.uniq(for %{file: file} <- @known_bugs, file not in @test_valid_files, do: file) == []
+    assert Enum.uniq(for %{file: file} <- @known_bugs, file not in @compared_files, do: file) == []
+  end
+
+  test "skipped entries name a fixture without a CSV" do
+    assert Map.keys(@csv_skipped) -- @fit_files == []
+    assert Enum.filter(Map.keys(@csv_skipped), &File.exists?(csv_path(&1))) == []
   end
 
   test "an unused known bug is reported and a used one is not" do
@@ -369,11 +346,11 @@ defmodule ExtFit.DecodeCsvCompareTest do
     end
   end
 
-  defp get_fit2csv_data(filename) do
-    filename = String.replace_suffix(filename, ".fit", ".csv")
+  defp csv_path(filename), do: Path.join(@files, String.replace_suffix(filename, ".fit", ".csv"))
 
-    @files
-    |> Path.join(filename)
+  defp get_fit2csv_data(filename) do
+    filename
+    |> csv_path()
     |> File.stream!()
     |> CSV.decode!()
     |> Enum.to_list()
