@@ -23,6 +23,12 @@
 
 ### Bug fixes
 
+- An expanded component has the units of its target field, as FitCSVTool prints them, instead of the component's.
+  Before, `record` `enhanced_respiration_rate` was in `"s"`; `raw_bbi` `time`, the `event` `radar_threat_*_approach_speed`
+  fields, the `enhanced_avg_respiration_rate` and `enhanced_max_respiration_rate` of `lap`, `session` and `length`, and
+  all but the first `hr` `event_timestamp` of an `event_timestamp_12` had no units. Now they are in `"Breaths/min"`,
+  `"ms"`, `"m/s"`, `"Breaths/min"` and `"s"` (the default processor still sets the `hr` `event_timestamp` units to
+  `nil`, as it turns the value into a `DateTime`)
 - A field that resolves to a subfield with components expands the subfield's components, as in the FIT SDK: an `event`
   with `event` `rear_gear_change` or `front_gear_change` decodes `rear_gear_num`, `rear_gear`, `front_gear_num` and
   `front_gear` after `gear_change_data` (and `sport_point` its `score` and `opponent_score`, `radar_threat_alert` its

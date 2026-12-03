@@ -149,7 +149,8 @@ defmodule ExtFit.Types.ComponentField do
   @moduledoc """
   A component of a packed `ExtFit.Types.Field`: `:bits` wide at `:bit_offset`,
   decoded into the field `:name` / `:num`, optionally `:is_accumulated`.
-  Its `:scale`, `:offset` and `:units` override the target field's.
+  Its `:scale` and `:offset` override the target field's. The decoded field keeps the target's
+  `:units`, as the FIT SDK does; `:units` here is not used.
   """
   @derive {Inspect, optional: ~w(scale offset units is_accumulated)a}
   defstruct name: nil,

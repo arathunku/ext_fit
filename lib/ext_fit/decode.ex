@@ -780,7 +780,7 @@ defmodule ExtFit.Decode do
         end
 
       source_cmp = parent_cmp || cmp
-      cmp_field = %{cmp_field | offset: source_cmp.offset, scale: source_cmp.scale, units: source_cmp.units}
+      cmp_field = %{cmp_field | offset: source_cmp.offset, scale: source_cmp.scale}
 
       # A nested component reads the (accumulated) component value, like the FIT SDK
       # (Java Decode.java expandComponents, JS decoder.js #expandComponents).

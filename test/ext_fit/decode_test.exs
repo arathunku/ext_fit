@@ -682,6 +682,44 @@ defmodule ExtFit.DecodeTest do
     end
   end
 
+  describe "an expanded component has the units of its target field, as FitCSVTool prints them" do
+    test "radar_threat_*_approach_speed are in m/s" do
+      assert [_, _, _, radar | _] = event_records(:little, @event_rows)
+
+      assert Keyword.take(units(radar), [:radar_threat_avg_approach_speed, :radar_threat_max_approach_speed]) == [
+               radar_threat_avg_approach_speed: "m/s",
+               radar_threat_max_approach_speed: "m/s"
+             ]
+    end
+
+    test "hr event_timestamp from event_timestamp_12 is in s, without processors" do
+      [hr] =
+        decode_message(
+          :little,
+          132,
+          [{253, 4, 0x86}, {10, 12, 0x0D}],
+          [uint(1000, 32, :little), pack_bits([1024, 2048, 3072, 0, 1024, 2048, 3072, 0], 12)],
+          processors: []
+        )
+
+      # the profile lists "s" once for the ten components, so only the first one has units of its own
+      assert hr |> units() |> Keyword.get_values(:event_timestamp) == List.duplicate("s", 8)
+    end
+
+    test "a component's own, different units are not used: respiration_rate (s) to enhanced_respiration_rate" do
+      [record] = decode_message(:little, 20, [{99, 1, 0x02}], <<16>>)
+
+      assert Keyword.fetch!(units(record), :respiration_rate) == "s"
+      assert Keyword.fetch!(units(record), :enhanced_respiration_rate) == "Breaths/min"
+    end
+
+    test "raw_bbi time is in ms" do
+      [raw_bbi] = decode_message(:little, 372, [{1, 4, 0x84}], [uint(200, 16, :little), uint(1000, 16, :little)])
+
+      assert raw_bbi |> units() |> Keyword.fetch!(:time) == "ms"
+    end
+  end
+
   test "hr event_timestamp_12 continues from the event_timestamp read before it - garmin-fr935-cr.fit" do
     [hr | _] =
       "garmin-fr935-cr.fit"
@@ -1123,12 +1161,12 @@ defmodule ExtFit.DecodeTest do
 
   # Decodes one definition and one data message of `global_mesg_num` in `endian` architecture and
   # returns the data records. `field_defs` are `{num, size, base_type}`, `data` the encoded values.
-  defp decode_message(endian, global_mesg_num, field_defs, data),
-    do: decode_messages(endian, global_mesg_num, [{field_defs, data}])
+  defp decode_message(endian, global_mesg_num, field_defs, data, opts \\ []),
+    do: decode_messages(endian, global_mesg_num, [{field_defs, data}], opts)
 
   # Decodes data messages of `global_mesg_num` in `endian` architecture, each `{field_defs, data}`
   # after its own definition of local message 0, and returns the data records.
-  defp decode_messages(endian, global_mesg_num, messages) do
+  defp decode_messages(endian, global_mesg_num, messages, opts \\ []) do
     {arch, mesg_num} =
       case endian do
         :little -> {0, <<global_mesg_num::16-little>>}
@@ -1142,16 +1180,16 @@ defmodule ExtFit.DecodeTest do
       end
 
     body
-    |> decode_body()
+    |> decode_body(opts)
     |> Enum.filter(&match?(%FitData{}, &1))
   end
 
   # Decodes the concatenated `messages` (definitions and data) as a FIT file body.
-  defp decode_body(messages) do
+  defp decode_body(messages, opts \\ []) do
     body = IO.iodata_to_binary(messages)
     header = <<14, 16, 100::16-little, byte_size(body)::32-little, ".FIT", 0, 0>>
 
-    {:ok, records} = Decode.decode(header <> body <> <<0, 0>>)
+    {:ok, records} = Decode.decode(header <> body <> <<0, 0>>, opts)
 
     records
   end
@@ -1174,6 +1212,8 @@ defmodule ExtFit.DecodeTest do
 
   # The fields after event and event_type: the resolved subfield and its expanded components.
   defp data_values(record), do: record |> field_data_values() |> Enum.drop(2)
+
+  defp units(record), do: Enum.map(record.fields, &{Field.name(&1), &1.units})
 
   defp event_records(endian, rows, opts \\ []) do
     {:ok, records} = Decode.decode(event_file(endian, rows), opts)
