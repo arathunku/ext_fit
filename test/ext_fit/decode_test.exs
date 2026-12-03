@@ -182,6 +182,21 @@ defmodule ExtFit.DecodeTest do
            ]
   end
 
+  test "a nested component expands from its parent component's value - compressed-speed-distance.fit" do
+    speeds =
+      "compressed-speed-distance.fit"
+      |> read_file()
+      |> Decode.decode!()
+      |> Record.records_by_message(:record)
+      |> Enum.map(fn record ->
+        {Enum.map(Record.fields_by_name(record, :speed), & &1.value),
+         Enum.map(Record.fields_by_name(record, :enhanced_speed), & &1.value)}
+      end)
+
+    assert Enum.take(speeds, 4) == [{[], []}, {[3.54], [3.54]}, {[3.55], [3.55]}, {[0.0], [0.0]}]
+    assert Enum.reject(speeds, fn {speed, enhanced_speed} -> speed == enhanced_speed end) == []
+  end
+
   test "an all-invalid compressed_speed_distance expands no component values - null_compressed_speed_dist.fit" do
     [record | _] =
       "null_compressed_speed_dist.fit"

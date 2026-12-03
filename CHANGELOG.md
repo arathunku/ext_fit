@@ -26,6 +26,9 @@
 - Arrays keep one slot per element, as in the FIT SDK: an invalid element is `nil` in its slot and a byte array
   keeps its `0xFF` bytes; before, invalid elements were dropped and later elements moved up (`bike_profile`
   `front_gear` `<<39, 53, 0, 0>>` decoded as `[39, 53]`)
+- A component that has components of its own expands them from its own value, as in the FIT SDK: `record`
+  `enhanced_speed` from `compressed_speed_distance` equals `speed`; before, it was read from the
+  `compressed_speed_distance` bytes (`speed` 3.55 gave `enhanced_speed` 167.39)
 
 ### Backwards incompatible changes
 

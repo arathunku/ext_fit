@@ -40,10 +40,7 @@ defmodule ExtFit.DecodeCsvCompareTest do
     %{file: "garmin-fr935-cr.fit", message: "hr", field: "event_timestamp", bug: 1},
     %{file: "event_timestamp.fit", message: "hr", field: "event_timestamp", bug: 1},
     # Bug 1: record.distance from compressed_speed_distance, the accumulator is never seeded.
-    %{file: "compressed-speed-distance.fit", message: "record", field: "distance", bug: 1},
-    # Bug 5: record.enhanced_speed, the nested component of compressed_speed_distance -> speed is
-    # read from the parent field's bits instead of the speed value.
-    %{file: "compressed-speed-distance.fit", message: "record", field: "enhanced_speed", bug: 5}
+    %{file: "compressed-speed-distance.fit", message: "record", field: "distance", bug: 1}
   ]
 
   @compared_files

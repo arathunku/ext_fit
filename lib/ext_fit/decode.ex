@@ -485,7 +485,10 @@ defmodule ExtFit.Decode do
       source_cmp = parent_cmp || cmp
       cmp_field = %{cmp_field | offset: source_cmp.offset, scale: source_cmp.scale, units: source_cmp.units}
 
-      {fields, state} = unroll_components_into_fields(cmp_field, bin, def_mesg, state, fields, source_cmp)
+      # A nested component reads the (accumulated) component value, like the FIT SDK
+      # (Java Decode.java expandComponents, JS decoder.js #expandComponents).
+      cmp_bin = if cmp_raw_value == :invalid, do: <<>>, else: <<cmp_raw_value::little-64>>
+      {fields, state} = unroll_components_into_fields(cmp_field, cmp_bin, def_mesg, state, fields, source_cmp)
 
       if Field.name(field) == :event_timestamp_12 && cmp_raw_value == :invalid do
         {fields, state}
