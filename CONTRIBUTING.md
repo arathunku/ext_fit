@@ -54,3 +54,37 @@ Requires [`Nix` package manager](https://nixos.org/).
     - install [fitdump](https://github.com/dtcooper/python-fitparse) for `fitdump` command
 
 1. Run `scripts/generate-dumps-for-test-files`, this will use official fit2csv tool to dump `.csv` file,
+
+### Performance
+
+`test/perf` holds repo-local scripts (not published) to check that a performance change leaves decoded
+output identical and to measure the speedup. Run them from the repository root with `mix run`
+(without `MIX_ENV` or with `MIX_ENV=test`). Every script takes `--only GLOB` to restrict the fixtures in
+`test/support/files`, for example `--only 'Activity*'`.
+
+1. Before the change, snapshot the output of `ExtFit.Decode.decode/2` for every fixture and a few option
+   sets (default, `expand_components: false`, `processors: []`), and the timings. `decode/1` and
+   `decode!/2` build their options separately and aren't snapshotted:
+
+   ```sh
+   mix run test/perf/golden.exs -- record            # writes tmp/golden/*.etf, or pass a DIR
+   mix run test/perf/bench.exs -- --runs 5 --save tmp/bench-before.etf
+   ```
+
+   The snapshots cover the `invalid/` fixtures too (a decode that raises is recorded as the exception
+   and its message). `tmp/golden` takes about 860MB and is gitignored.
+
+1. After the change, check that nothing changed. Terms are compared with `===`, so `1.0` and `1` differ, and
+   on OTP 27+ so do `-0.0` and `0.0`. A mismatch prints the first differing record, then either its first
+   differing field or its differing keys, showing only the keys that differ. A difference in the result
+   itself (`:ok` against `:error`, the error message or the undecoded rest) prints both result heads. `check` exits non-zero on any
+   mismatch or missing snapshot:
+
+   ```sh
+   mix run test/perf/golden.exs -- check
+   mix run test/perf/bench.exs -- --runs 5 --compare tmp/bench-before.etf
+   ```
+
+   `bench` prints the median and minimum time per fixture and the sum of medians. With `--compare` it
+   also prints old and new medians and the speedup (old over new). Run `--save` and `--compare` with the
+   same `MIX_ENV`, as timings differ between environments.

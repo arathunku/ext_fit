@@ -20,6 +20,9 @@ defmodule ExtFit.MixProject do
       """,
       aliases: aliases(),
       test_coverage: [tool: ExCoveralls],
+      # these test/perf scripts run with `mix run`; without the filter `mix test` warns that they
+      # do not match the test pattern. test/perf/support_test.exs is a regular test.
+      test_ignore_filters: ["test/perf/bench.exs", "test/perf/golden.exs", "test/perf/support.exs"],
       dialyzer: [
         ignore_warnings: ".dialyzer_ignore.exs",
         plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
