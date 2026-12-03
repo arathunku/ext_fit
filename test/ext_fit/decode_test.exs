@@ -642,12 +642,32 @@ defmodule ExtFit.DecodeTest do
              ]
     end
 
-    test "an expanded component keeps its raw value: 0 and 255 are kept as raw values" do
+    test "an expanded component equal to its target field's invalid value is invalid" do
       assert [_, _, _, _, _, mixed] = event_records(:little, @event_rows)
 
-      # rear_gear_num, front_gear_num and front_gear are uint8z, so 0 is their invalid value: only
-      # raw_value, not value, is asserted.
-      assert Enum.map(Enum.drop(mixed.fields, 3), & &1.raw_value) == [0, 255, 1, 0]
+      # The gear targets are uint8z, so 0 is their invalid value and 255 a valid one.
+      assert data_values(mixed) == [
+               gear_change_data: @mixed_gear_change,
+               rear_gear_num: nil,
+               rear_gear: 255.0,
+               front_gear_num: 1.0,
+               front_gear: nil
+             ]
+
+      assert Enum.map(Enum.drop(mixed.fields, 3), & &1.raw_value) == [nil, 255, 1, nil]
+    end
+
+    test "an expanded component is compared with its target field's invalid value after scaling" do
+      # radar_threat_max_approach_speed is a uint8 (invalid 0xFF) with scale 10: 255 / 10 * 10 is invalid, 254 is not.
+      rows = [
+        {@radar_threat_alert_event, 2 + 3 * 256 + 25 * 65_536 + 255 * 16_777_216},
+        {@radar_threat_alert_event, 2 + 3 * 256 + 25 * 65_536 + 254 * 16_777_216}
+      ]
+
+      assert [invalid, valid] = event_records(:little, rows)
+
+      assert [%{raw_value: nil, value: nil}] = Enum.take(invalid.fields, -1)
+      assert [%{raw_value: 254, value: 25.4}] = Enum.take(valid.fields, -1)
     end
 
     test "a data resolved from an expanded data16 does not expand its components again" do

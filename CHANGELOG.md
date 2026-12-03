@@ -23,6 +23,10 @@
 
 ### Bug fixes
 
+- An expanded component whose value, converted to its target field's raw value, equals the target base type's invalid
+  value decodes as invalid (`raw_value` and `value` are `nil`), as the FIT JS and Python SDKs do. Before, an `event`
+  `gear_change_data` with `front_gear` bits 0 decoded `front_gear` (a `uint8z`) as 0. Garmin's Java FitCSVTool differs: it
+  prints 0 there
 - An expanded component has the units of its target field, as FitCSVTool prints them, instead of the component's.
   Before, `record` `enhanced_respiration_rate` was in `"s"`; `raw_bbi` `time`, the `event` `radar_threat_*_approach_speed`
   fields, the `enhanced_avg_respiration_rate` and `enhanced_max_respiration_rate` of `lap`, `session` and `length`, and

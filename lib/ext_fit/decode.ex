@@ -779,6 +779,8 @@ defmodule ExtFit.Decode do
           {cmp_raw_value, state}
         end
 
+      cmp_raw_value = if invalid_component?(cmp_raw_value, cmp, cmp_field), do: :invalid, else: cmp_raw_value
+
       source_cmp = parent_cmp || cmp
       cmp_field = %{cmp_field | offset: source_cmp.offset, scale: source_cmp.scale}
 
@@ -801,6 +803,18 @@ defmodule ExtFit.Decode do
          ], state}
       end
     end)
+  end
+
+  # A component whose value, converted back to the target field's raw value (with the target's own
+  # profile scale and offset), equals the target base type's invalid value is invalid, like in the FIT
+  # JS (decoder.js:580, 597-604) and Python (decoder.py:494, 512-516) SDKs. Garmin's Java FitCSVTool
+  # differs: it prints the raw value (a gear change's `front_gear` 0 as 0).
+  defp invalid_component?(:invalid, _cmp, _target), do: true
+
+  defp invalid_component?(raw_value, cmp, target) do
+    value = raw_value / (cmp.scale || 1) - (cmp.offset || 0)
+
+    (value + (target.offset || 0)) * (target.scale || 1) == Field.base_type(target).invalid
   end
 
   defp resolve_field_data(

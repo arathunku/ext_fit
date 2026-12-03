@@ -235,7 +235,8 @@ defmodule ExtFit.Types.FieldData do
       read). An array keeps one slot per element: a byte array keeps its `0xFF`
       bytes, any other array has `nil` for an invalid element, and an array whose
       elements are all invalid is `nil`. Accumulated components hold the
-      accumulated value, strings are decoded (an empty or all-null string is invalid).
+      accumulated value, an expanded component equal to its target field's invalid value
+      (after the target's scale and offset) is `nil`, strings are decoded (an empty or all-null string is invalid).
       For the compressed-header timestamp it is the 5-bit time offset.
     * `:field` - `ExtFit.Types.Field`, `ExtFit.Types.Subfield` (once resolved),
       `ExtFit.Types.DevField`, or `nil` if unknown.
