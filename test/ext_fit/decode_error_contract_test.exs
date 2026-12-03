@@ -242,6 +242,55 @@ defmodule ExtFit.DecodeErrorContractTest do
     end
   end
 
+  describe "fields with fewer bytes than one element of their base type" do
+    # record (20) definition with heart_rate (3, uint8) and the field under test, then one data message.
+    # Field 7 is power (uint16), field 69 left_power_phase (a uint8 array).
+    for {label, field_def, bytes} <- [
+          {"a size-0 uint16 field", <<7, 0, 0x84>>, <<>>},
+          {"a size-0 array field", <<69, 0, 2>>, <<>>}
+        ] do
+      test "#{label} decodes as invalid and keeps its empty bytes" do
+        body = <<0x40, 0, 0, 20::little-16, 2, 3, 1, 2>> <> unquote(field_def) <> <<0x00, 60>> <> unquote(bytes)
+
+        assert {:ok, records} = Decode.decode(with_crc(body))
+        assert [%{fields: [heart_rate, empty]}] = data(records)
+
+        assert heart_rate.raw_value == 60
+        assert {empty.raw_value, empty.bytes} == {nil, <<>>}
+        assert empty.value == nil
+        assert Encode.encode(records) == {:ok, with_crc(body)}
+      end
+    end
+
+    @uint16_ids @developer_data_id <> <<0x01, 0>> <> @field_description <> <<0x02, 0, 1, 0x84>>
+
+    test "a size-0 developer field declared uint16 decodes as invalid and keeps its empty bytes" do
+      body = @uint16_ids <> <<0x60, 0, 0, 20::little-16, 1, 3, 1, 2, 1, 1, 0, 0>> <> <<0x00, 60>>
+
+      assert {:ok, records} = Decode.decode(with_crc(body))
+      assert [%{fields: [_, empty]}] = Enum.filter(data(records), &(&1.local_mesg_num == 0))
+
+      assert {empty.raw_value, empty.bytes} == {nil, <<>>}
+      assert empty.value == nil
+      assert Encode.encode(records) == {:ok, with_crc(body)}
+    end
+
+    for {size, bytes, raw_value} <- [{1, <<7>>, 7}, {3, <<1, 2, 3>>, [1, 2, 3]}] do
+      test "a developer field declared uint16 with size #{size} decodes as bytes" do
+        body =
+          @uint16_ids <>
+            <<0x60, 0, 0, 20::little-16, 1, 3, 1, 2, 1, 1, unquote(size), 0>> <> <<0x00, 60>> <> unquote(bytes)
+
+        assert {:ok, records} = Decode.decode(with_crc(body))
+        assert [%{fields: [_, misaligned]}] = Enum.filter(data(records), &(&1.local_mesg_num == 0))
+
+        assert misaligned.field_def.base_type.name == :byte
+        assert {misaligned.raw_value, misaligned.bytes} == {unquote(raw_value), unquote(bytes)}
+        assert Encode.encode(records) == {:ok, with_crc(body)}
+      end
+    end
+  end
+
   defp framed(body), do: <<12, 16, 0::16, byte_size(body)::little-32, ".FIT">> <> body
 
   defp with_crc(body) do

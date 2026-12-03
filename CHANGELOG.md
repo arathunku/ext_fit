@@ -23,6 +23,10 @@
 
 ### Bug fixes
 
+- `ExtFit.Decode.decode/2` no longer raises on a field with 0 bytes (a size-0 field definition): it decodes as invalid
+  (`raw_value` and `value` are `nil`, `bytes` is `<<>>`); before, a non-array field raised `CaseClauseError`
+- A developer field whose size isn't a multiple of its base type's size is read as bytes, as a regular field and the FIT
+  SDK do; before, it decoded as invalid or raised
 - A `sint8` value decodes as a signed integer (-128 to 127), as `sint16`, `sint32` and `sint64` do: before, `0xFB`
   decoded as 251 instead of -5 (for example a negative `temperature`)
 - A developer field definition with no `field_description` (an undeclared developer data index or field number) no

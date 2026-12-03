@@ -386,17 +386,7 @@ defmodule ExtFit.Decode do
       |> Enum.reduce({[], rest}, fn _, {fields, rest} ->
         <<num, size, base_type_byte, rest::binary>> = rest
 
-        base_type = Types.base_type_by_num(base_type_byte &&& 0x1F)
-        # Fallback for misaligned fields
-        #   https://github.com/polyvertex/fitdecode/issues/13
-        #   https://github.com/dtcooper/python-fitparse/pull/116
-        #   https://github.com/GoldenCheetah/GoldenCheetah/issues/3645
-        base_type =
-          if rem(size, base_type.size) == 0 do
-            base_type
-          else
-            Types.base_type_byte()
-          end
+        base_type = aligned_base_type(Types.base_type_by_num(base_type_byte &&& 0x1F), size)
 
         field =
           with fields when is_map(fields) <- Map.get(mesg_type || %{}, :fields),
@@ -456,6 +446,15 @@ defmodule ExtFit.Decode do
     {:ok, def_mesg, rest, state}
   end
 
+  # A field whose size isn't a multiple of its base type's size is read as bytes, as in the FIT SDK
+  # (Python decoder.py:229-233). Also the fallback for misaligned fields:
+  #   https://github.com/polyvertex/fitdecode/issues/13
+  #   https://github.com/dtcooper/python-fitparse/pull/116
+  #   https://github.com/GoldenCheetah/GoldenCheetah/issues/3645
+  defp aligned_base_type(base_type, size) do
+    if rem(size, base_type.size) == 0, do: base_type, else: Types.base_type_byte()
+  end
+
   # A developer field no field_description declared (its developer data index or its field number is
   # unknown) is an unknown field whose bytes are skipped, as in the FIT SDK (Python decoder.py
   # __lookup_developer_data_field returns None and the decoder reads past `size` bytes). The field is
@@ -468,7 +467,7 @@ defmodule ExtFit.Decode do
       size: size,
       num: num,
       dev_data_index: dev_data_index,
-      base_type: if(field, do: field.type, else: Types.base_type_byte()),
+      base_type: if(field, do: aligned_base_type(field.type, size), else: Types.base_type_byte()),
       field: field
     }
   end
@@ -818,6 +817,9 @@ defmodule ExtFit.Decode do
       string -> string
     end
   end
+
+  # No bytes, so not one element of any base type.
+  defp read_value(<<>>, _endian, _field_def), do: :invalid
 
   defp read_value(bin, endian, %{field: field, base_type: %{size: size, name: name, invalid: invalid}}) do
     values = div(byte_size(bin), size)

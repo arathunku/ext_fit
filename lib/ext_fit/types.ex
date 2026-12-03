@@ -209,6 +209,7 @@ defmodule ExtFit.Types.DevFieldDefinition do
   Layout of one developer field in an `ExtFit.Record.FitDefinition`: `:num`,
   `:size`, `:dev_data_index`, `:base_type` and the matching `:field`. `:field` is `nil` when no
   `field_description` declared the field (its bytes are kept, `:base_type` is then `:byte`).
+  `:base_type` is also `:byte` when `:size` is not a multiple of the declared type's size.
   """
   defstruct field: nil, dev_data_index: nil, num: nil, size: nil, base_type: nil
 
