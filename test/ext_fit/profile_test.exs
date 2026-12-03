@@ -27,6 +27,26 @@ defmodule ExtFit.ProfileTest do
     assert differences(csv_messages, message_entries(Messages.messages())) == []
   end
 
+  test "field_by_num/2 returns the very field of the message for every message and field" do
+    for {_, msg} <- Messages.messages(), {_, field} <- msg.fields do
+      assert Messages.field_by_num(msg.num, field.num) === field
+    end
+  end
+
+  test "field_by_num/2 finds the target of every component" do
+    for {_, msg} <- Messages.messages(),
+        {_, field} <- msg.fields,
+        component <- field.components ++ Enum.flat_map(field.subfields, & &1.components) do
+      assert %{num: num} = Messages.field_by_num(msg.num, component.num)
+      assert num == component.num
+    end
+  end
+
+  test "field_by_num/2 returns nil for an unknown message or field" do
+    assert Messages.field_by_num(65_000, 0) == nil
+    assert Messages.field_by_num(Messages.by_name(:record).num, 250) == nil
+  end
+
   test "the generated modules are for the SDK version in sdks/VERSION" do
     for module <- [Types, Messages] do
       {:docs_v1, _anno, _language, _format, %{"en" => moduledoc}, _metadata, _docs} = Code.fetch_docs(module)

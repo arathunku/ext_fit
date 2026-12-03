@@ -391,13 +391,7 @@ defmodule ExtFit.Decode do
 
         base_type = aligned_base_type(Types.base_type_by_num(base_type_byte &&& 0x1F), size)
 
-        field =
-          with fields when is_map(fields) <- Map.get(mesg_type || %{}, :fields),
-               {_, field} <- Enum.find(mesg_type.fields, &(elem(&1, 1).num == num)) do
-            field
-          else
-            _ -> nil
-          end
+        field = Profile.Messages.field_by_num(global_mesg_num, num)
 
         {[
            %Types.FieldDefinition{
@@ -766,7 +760,7 @@ defmodule ExtFit.Decode do
     |> get_components()
     |> Enum.reduce({fields, state}, fn %Types.ComponentField{} = cmp, {fields, state} ->
       cmp_raw_value = extract_component(bin, cmp.bits, cmp.bit_offset)
-      {_, cmp_field} = Enum.find(def_mesg.mesg_type.fields, &(elem(&1, 1).num == cmp.num))
+      cmp_field = Profile.Messages.field_by_num(def_mesg.global_mesg_num, cmp.num)
 
       {cmp_raw_value, state} =
         if cmp_raw_value != :invalid && cmp.is_accumulated do

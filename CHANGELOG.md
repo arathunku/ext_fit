@@ -24,6 +24,9 @@
   field equal to the one at its position in the previous data message of the same local message is the same term, so
   the records share it instead of each holding a copy. The decoded values do not change; decoding allocates and runs
   a few percent more, and the sharing is lost when the result is copied to another process or into ETS
+- `ExtFit.Decode.decode/2` is up to about 17% faster and allocates up to about 30% less on files with many component
+  fields (a large multisport activity; a typical watch file gains little): a component's target field is found by its
+  number in a lookup built from the profile instead of a scan of the message's fields. The decoded values do not change
 
 ### Bug fixes
 
