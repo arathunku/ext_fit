@@ -118,9 +118,11 @@ defmodule ExtFit.Perf.SupportTest do
     end
 
     test "returns a plain term for a decode that raises" do
-      binary = "invalid/activity-unexpected-eof*" |> Support.fixtures() |> hd() |> File.read!()
+      # A developer field definition that names a developer data index nothing declared.
+      body = <<0x60, 0, 0, 0::16, 0, 1, 0, 1, 0>>
+      binary = <<12, 16, 0::16, byte_size(body)::little-32, ".FIT">> <> body
 
-      assert {:raised, MatchError, message} = Support.decode(binary, [])
+      assert {:raised, BadMapError, message} = Support.decode(binary, [])
       assert is_binary(message)
       assert Support.decode(binary, []) === Support.decode(binary, [])
     end

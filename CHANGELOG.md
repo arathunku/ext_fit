@@ -10,6 +10,16 @@
 
 - FIT profile updated from 21.126 to 21.222 (new messages such as `training_settings`, `battery`, the
   `hsa_*` Health SDK logging messages and `skin_temp_overnight`, plus new enum values)
+- `ExtFit.CRC.crc/1` computes the FIT CRC-16
+- `ExtFit.Encode.encode/2` and `encode!/2` write decoded records back to a FIT binary, byte for byte
+  (`checksums: :preserve | :recompute`)
+- `ExtFit.Encode.encode/2` option `field_bytes: :prefer | :ignore` writes a field from its kept `bytes` (default) or
+  always from its `raw_value`, for records whose values were edited
+- `ExtFit.Decode.decode/2` option `verify_crc` (default `true`) verifies the header and file CRCs
+- Decoded records keep the raw bytes an encoder needs to rebuild the file: `bytes` of `FieldData`,
+  `base_type_byte` of `FieldDefinition` (the type as written, also when the decoder corrects a misaligned one),
+  `extra` of `FitHeader` (header bytes past 14), `time_offset` of `FitData` (compressed timestamp headers) and
+  `reserved_bits` of `FitData` and `FitDefinition`
 
 ### Bug fixes
 
@@ -32,9 +42,24 @@
 - Components of a big-endian field decode like the same little-endian field, as in the FIT SDK: bytes are swapped
   inside each element only; before, the whole field was reversed and its high zero bytes dropped, so a big-endian
   `raw_bbi` `data` listed its components in reverse with `nil` quality and gap
+- A truncated or corrupt header, definition or data message returns `{:error, reason, records, rest}` instead of
+  raising, with `rest` starting at the frame that failed: a header shorter than 12 bytes or than its header size,
+  a header size below 12 or equal to 13, a type frame other than `.FIT` in a later sub-file, an architecture
+  other than 0 and 1, a definition cut inside its field definitions and a data message cut inside its fields
+- A body cut before its CRC returns an error instead of raising
 
 ### Backwards incompatible changes
 
+- `profile_ver` and `body_size` of `ExtFit.Record.FitHeader` are read unsigned; before, a value of `0x8000` or
+  `2^31` and above was negative or raised
+- A record header with the reserved bit 4 set decodes as usual and keeps the bit in `reserved_bits`; before, the
+  header byte was skipped and the record body was read as the next header, so damaged files may decode differently
+- `type_frame` of `ExtFit.Record.FitHeader` is the raw 4 header bytes; before, a non-ASCII frame was mangled
+- The error tuple `{:error, reason, records, rest}` of `ExtFit.Decode.decode/2` now has every record
+  before the failure in `records` (the failing file's `FitHeader` too, once it was read), and `rest` starts at the failing record's header
+  byte and runs to the end of the input, so `ExtFit.Encode.encode!(records) <> rest` rebuilds the input
+- `matched` of `ExtFit.Record.FitCrc` is now `true` or `false` instead of always `nil` (still `nil` with
+  `verify_crc: false`); a stored file CRC of `0x0000` is verified too, so it is `false` unless correct
 - FIT profile 21.222: `segment_leaderboard_type` value 9 now decodes as `"carrot"` (was `"rival"`);
   `"rival"` moved to 11
 - An array `raw_value` and `value` keep the length of the field in the file and may hold `nil` elements

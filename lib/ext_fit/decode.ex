@@ -9,6 +9,7 @@ defmodule ExtFit.Decode do
   import Bitwise
 
   alias ExtFit.Chunk
+  alias ExtFit.CRC
   alias ExtFit.Field
   alias ExtFit.Processor
   alias ExtFit.Profile
@@ -24,6 +25,7 @@ defmodule ExtFit.Decode do
 
   @default_opts %{
     expand_components: true,
+    verify_crc: true,
     processors: [
       Processor.DefaultProcessor,
       Processor.StandardUnitsProcessor
@@ -63,6 +65,20 @@ defmodule ExtFit.Decode do
     - `expand_components` - (default: `true`) - whether to expand components into separate fields
     - `processors` - (default: `ExtFit.Processor.DefaultProcessor` and `ExtFit.Processor.StandardUnitsProcessor`) -
        list of processors to apply to each record
+    - `verify_crc` - (default: `true`) - whether to compare the header and file CRCs with the ones computed
+       from the data and set `:matched` on the CRC records. When `false`, `:matched` is always `nil`
+
+  ## Errors
+
+  Truncated or corrupt framing (a header, a definition or a data message cut short) returns
+  `{:error, reason, records, rest}` instead of raising. In that tuple, `records` holds every record
+  decoded before the failure, including the failing file's `ExtFit.Record.FitHeader` once it was
+  read, and `rest` starts at the header byte of the failing record (or at the failing file's first
+  byte when its header cannot be read) and runs to the end of the input, so
+  `ExtFit.Encode.encode!(records) <> rest` rebuilds the input.
+
+  Other corruption can still raise: a developer field definition that references an undeclared
+  developer data index does.
 
   ## Examples
 
@@ -87,7 +103,7 @@ defmodule ExtFit.Decode do
   end
 
   defp decode(data, opts, collected_records) do
-    case decode_fit(data, opts) do
+    case decode_fit(data, opts, collected_records == []) do
       {:error, error, records, rest} ->
         {:error, error, collected_records ++ records, rest}
 
@@ -99,11 +115,13 @@ defmodule ExtFit.Decode do
     end
   end
 
-  defp decode_fit(data, opts) do
+  defp decode_fit(data, opts, first_sub_file?) do
     {chunk, opts} = Map.pop(opts, :chunk, %Chunk{})
 
     init_state = %{
       opts: opts,
+      first_sub_file?: first_sub_file?,
+      fit_start: data,
       chunk: chunk,
       local_num_mapping: %{},
       dev_field_defs: %{},
@@ -126,16 +144,37 @@ defmodule ExtFit.Decode do
 
   defp build_options(default_opts, opts \\ []) do
     # TODO: validate options
-    # TODO: add more options(skip crc, skip chunks metadata, etc.), see README.md
+    # TODO: add more options(skip chunks metadata, etc.), see README.md
     Map.merge(default_opts, Map.new(opts))
   end
 
   # > 12 byte header is considered legacy, using the 14 byte header is preferred
   # > Computing the CRC is optional when using a 14 byte file header
+  # The header errors return the whole sub-file as `rest`: no header record was read.
+  defp read_fit_header(data, state) when byte_size(data) < 12 do
+    {:error, "Not enough bytes for a FIT header", [], state.fit_start}
+  end
+
+  defp read_fit_header(<<header_size, _::binary>>, state) when header_size < 12 or header_size == 13 do
+    {:error, "Invalid header size: #{header_size}", [], state.fit_start}
+  end
+
+  defp read_fit_header(<<header_size, _::binary>> = data, state) when byte_size(data) < header_size do
+    {:error, "Not enough bytes for header size #{header_size}", [], state.fit_start}
+  end
+
+  # The first sub-file stays lenient about its type frame.
   defp read_fit_header(
-         <<header_size, protocol_ver, profile_ver::unit(8)-size(2)-little-integer-signed,
-           body_size::unit(8)-size(4)-integer-little-signed, data_type0, data_type1, data_type2, data_type3,
-           rest::binary>>,
+         <<_::binary-size(8), type_frame::binary-size(4), _::binary>>,
+         %{first_sub_file?: false} = state
+       )
+       when type_frame != ".FIT" do
+    {:error, "Invalid type frame: #{inspect(type_frame)}", [], state.fit_start}
+  end
+
+  defp read_fit_header(
+         <<header_size, protocol_ver, profile_ver::unit(8)-size(2)-little-integer,
+           body_size::unit(8)-size(4)-integer-little, type_frame::binary-size(4), rest::binary>>,
          state
        ) do
     header_left_size = header_size - 12
@@ -147,7 +186,7 @@ defmodule ExtFit.Decode do
       proto_ver: protocol_ver,
       profile_ver: profile_ver,
       body_size: body_size,
-      type_frame: to_string(List.to_charlist([data_type0, data_type1, data_type2, data_type3])),
+      type_frame: type_frame,
       __chunk__: chunk
     }
 
@@ -159,11 +198,12 @@ defmodule ExtFit.Decode do
 
     header =
       case header_left do
-        <<0, 0, _unknown_header::binary>> ->
-          header
+        <<0, 0, extra::binary>> ->
+          %{header | extra: extra}
 
-        <<crc::integer-little-size(2)-unit(8), _unknown_header::binary>> ->
-          Map.put(header, :crc, %FitCrc{crc: crc})
+        <<crc::integer-little-size(2)-unit(8), extra::binary>> ->
+          matched = if state.opts.verify_crc, do: CRC.crc(binary_part(state.fit_start, 0, 12)) == crc
+          %{header | crc: %FitCrc{crc: crc, matched: matched}, extra: extra}
 
         <<>> ->
           header
@@ -172,17 +212,20 @@ defmodule ExtFit.Decode do
     {:ok, [header], rest, %{state | chunk: next_chunk}}
   end
 
-  defp read_fit_crc(<<0, 0, rest::binary>>, state) do
-    {chunk, next_chunk} = Chunk.mark(state.chunk, 2)
-    {:ok, [%FitCrc{crc: nil, __chunk__: chunk}], rest, %{state | chunk: next_chunk}}
-  end
-
   defp read_fit_crc(<<crc::integer-little-size(2)-unit(8), rest::binary>>, state) do
     {chunk, next_chunk} = Chunk.mark(state.chunk, 2)
-    {:ok, [%FitCrc{crc: crc, __chunk__: chunk}], rest, %{state | chunk: next_chunk}}
+
+    matched =
+      if state.opts.verify_crc do
+        covered = byte_size(state.fit_start) - byte_size(rest) - 2
+        CRC.crc(binary_part(state.fit_start, 0, covered)) == crc
+      end
+
+    {:ok, [%FitCrc{crc: if(crc != 0, do: crc), matched: matched, __chunk__: chunk}], rest,
+     %{state | chunk: next_chunk}}
   end
 
-  defp read_fit_crc(rest, _), do: {:error, "Mismatch to read fit CRC", nil, rest}
+  defp read_fit_crc(rest, _), do: {:error, "Mismatch to read fit CRC", [], rest}
 
   defp read_data_records(data, %FitHeader{body_size: body_size}, state) do
     # handle gracefully truncated files
@@ -198,7 +241,7 @@ defmodule ExtFit.Decode do
     |> read_data_records([], state)
     |> case do
       {:ok, v, state} -> {:ok, v, rest, state}
-      {:error, _err_msg, _records, _rest} = err -> err
+      {:error, err_msg, records, body_rest} -> {:error, err_msg, records, body_rest <> rest}
     end
   end
 
@@ -206,54 +249,47 @@ defmodule ExtFit.Decode do
     {:ok, records, state}
   end
 
-  defp read_data_records(<<header::binary-size(1), rest::binary>>, records, state) do
+  defp read_data_records(<<header::binary-size(1), rest::binary>> = data, records, state) do
     case_result =
       case header do
         # definition message
-        <<0::1, 1::1, dev_data_flag::1, 0::1, local_mesg_num::integer-little-size(4)-unit(1)>> ->
-          record_header = %{is_developer_data: dev_data_flag == 1, local_mesg_num: local_mesg_num}
+        <<0::1, 1::1, dev_data_flag::1, reserved::1, local_mesg_num::integer-little-size(4)-unit(1)>> ->
+          record_header = %{
+            is_developer_data: dev_data_flag == 1,
+            local_mesg_num: local_mesg_num,
+            reserved_bits: reserved * 0x10,
+            time_offset: nil
+          }
 
           case read_def_mesg(rest, record_header, state) do
             {:ok, _def_mesg, _rest, _state} = result -> result
-            {:error, reason} -> {:error, reason, records, rest}
+            {:error, reason} -> {:error, reason, records, data}
           end
 
         # data message
-        <<0::1, 0::1, dev_data_flag::1, 0::1, local_mesg_num::integer-little-size(4)-unit(1)>> ->
-          record_header = %{is_developer_data: dev_data_flag == 1, local_mesg_num: local_mesg_num}
+        <<0::1, 0::1, dev_data_flag::1, reserved::1, local_mesg_num::integer-little-size(4)-unit(1)>> ->
+          record_header = %{
+            is_developer_data: dev_data_flag == 1,
+            local_mesg_num: local_mesg_num,
+            reserved_bits: reserved * 0x10,
+            time_offset: nil
+          }
 
-          case Map.fetch(state.local_num_mapping, local_mesg_num) do
-            {:ok, def_mesg} ->
-              read_data_mesg(rest, record_header, def_mesg, state)
-
-            _ ->
-              {:error, "Missing mesg num: #{local_mesg_num}", records, rest}
-          end
+          read_data_record(data, record_header, records, state)
 
         # compressed header
         <<1::1, local_mesg_num::2, time_offset::unit(1)-size(5)-integer>> ->
           record_header = %{
             is_developer_data: false,
             local_mesg_num: local_mesg_num,
+            reserved_bits: 0,
             time_offset: time_offset
           }
 
-          case Map.fetch(state.local_num_mapping, local_mesg_num) do
-            {:ok, def_mesg} ->
-              read_data_mesg(rest, record_header, def_mesg, state)
-
-            _ ->
-              {:error, "Missing mesg num: #{local_mesg_num}", records, rest}
-          end
-
-        _ ->
-          {:ok, rest, state}
+          read_data_record(data, record_header, records, state)
       end
 
     case case_result do
-      {:ok, rest, state} ->
-        read_data_records(rest, records, state)
-
       {:ok, record, rest, state} ->
         record = process_record(record, state)
         state = maybe_store_dev_field(record, state)
@@ -265,11 +301,69 @@ defmodule ExtFit.Decode do
     end
   end
 
+  # `data` starts at the record header byte, errors return it as the rest.
+  defp read_data_record(<<_header, rest::binary>> = data, header, records, state) do
+    case Map.fetch(state.local_num_mapping, header.local_mesg_num) do
+      {:ok, def_mesg} ->
+        fields_size = Enum.reduce(def_mesg.field_defs ++ def_mesg.dev_field_defs, 0, &(&1.size + &2))
+
+        if byte_size(rest) >= fields_size do
+          read_data_mesg(rest, header, def_mesg, state)
+        else
+          {:error, "Truncated data message, local mesg num: #{header.local_mesg_num}", records, data}
+        end
+
+      :error ->
+        {:error, "Missing mesg num: #{header.local_mesg_num}", records, data}
+    end
+  end
+
   # Definition Messages: these define the upcoming data messages.
   # A definition message will define a local message type and associate it to a
   # specific FIT message, and then designate the byte alignment and field contents of the
   # upcoming data message.
   defp read_def_mesg(
+         <<0::integer, architecture, _global_mesg_num::binary-size(2), fields_count, rest::binary>> = data,
+         header,
+         state
+       )
+       when architecture in [0, 1] do
+    if definition_bytes_present?(rest, fields_count, header.is_developer_data) do
+      decode_def_mesg(data, header, state)
+    else
+      {:error, "couldn't read definition"}
+    end
+  end
+
+  defp read_def_mesg(<<0::integer, architecture, _rest::binary>>, _header, _state) when architecture not in [0, 1] do
+    {:error, "Invalid architecture: #{architecture}"}
+  end
+
+  defp read_def_mesg(<<reserved, _rest::binary>>, _header, _state) when reserved != 0 do
+    {:error, "Invalid reserved byte: #{reserved}"}
+  end
+
+  defp read_def_mesg(_rest, _header, _state) do
+    {:error, "couldn't read definition"}
+  end
+
+  # Every field definition is 3 bytes: the field definitions, then for developer data the count of
+  # developer field definitions and those.
+  defp definition_bytes_present?(rest, fields_count, false), do: byte_size(rest) >= fields_count * 3
+
+  defp definition_bytes_present?(rest, fields_count, true) do
+    fields_size = fields_count * 3
+
+    case rest do
+      <<_fields::binary-size(^fields_size), dev_fields_count, dev_rest::binary>> ->
+        byte_size(dev_rest) >= dev_fields_count * 3
+
+      _ ->
+        false
+    end
+  end
+
+  defp decode_def_mesg(
          <<0::integer, architecture, global_mesg_num::binary-size(2), fields_count, rest::binary>> = data,
          header,
          state
@@ -292,10 +386,9 @@ defmodule ExtFit.Decode do
       0..fields_count
       |> Enum.take_while(&(&1 < fields_count))
       |> Enum.reduce({[], rest}, fn _, {fields, rest} ->
-        <<num, size, base_type::binary-size(1), rest::binary>> = rest
-        <<_endian::1, _reserved::2, base_type_num::5>> = base_type
+        <<num, size, base_type_byte, rest::binary>> = rest
 
-        base_type = Types.base_type_by_num(base_type_num)
+        base_type = Types.base_type_by_num(base_type_byte &&& 0x1F)
         # Fallback for misaligned fields
         #   https://github.com/polyvertex/fitdecode/issues/13
         #   https://github.com/dtcooper/python-fitparse/pull/116
@@ -320,7 +413,8 @@ defmodule ExtFit.Decode do
              field: field,
              size: size,
              num: num,
-             base_type: base_type
+             base_type: base_type,
+             base_type_byte: base_type_byte
            }
            | fields
          ], rest}
@@ -360,6 +454,7 @@ defmodule ExtFit.Decode do
     def_mesg = %FitDefinition{
       is_developer_data: header.is_developer_data,
       local_mesg_num: header.local_mesg_num,
+      reserved_bits: header.reserved_bits,
       endian: endian,
       mesg_type: mesg_type,
       global_mesg_num: global_mesg_num,
@@ -376,13 +471,9 @@ defmodule ExtFit.Decode do
     {:ok, def_mesg, rest, state}
   end
 
-  defp read_def_mesg(_rest, _header, _state) do
-    {:error, "couldn't read definition"}
-  end
-
   defp read_data_mesg(data, header, def_mesg, state) do
     {base_fields, state} =
-      case Map.get(header, :time_offset) do
+      case header.time_offset do
         nil ->
           {[], state}
 
@@ -412,13 +503,14 @@ defmodule ExtFit.Decode do
       Enum.reduce(all_field_defs, {[], data, state}, fn field_def, {fields, rest, state} ->
         size = field_def.size
         <<bin::binary-size(^size), rest::binary>> = rest
-        raw_value = if(field_def.field, do: read_value(bin, def_mesg.endian, field_def))
+        raw_value = read_field(bin, def_mesg.endian, field_def)
 
         fields = [
           %FieldData{
             field_def: field_def,
             field: field_def.field,
-            raw_value: if(raw_value == :invalid, do: nil, else: raw_value)
+            raw_value: invalid_to_nil(raw_value),
+            bytes: bin
           }
           | fields
         ]
@@ -456,6 +548,8 @@ defmodule ExtFit.Decode do
      %FitData{
        is_developer_data: header.is_developer_data,
        local_mesg_num: header.local_mesg_num,
+       time_offset: header.time_offset,
+       reserved_bits: header.reserved_bits,
        fields: Enum.map(all_fields, &process_field_data(&1, state)),
        def_mesg: def_mesg,
        __chunk__: chunk
@@ -573,6 +667,21 @@ defmodule ExtFit.Decode do
     end
   end
 
+  # The `:raw_value` of the `ExtFit.Types.FieldData` decoded from `bin` with `field_def`
+  # (a `FieldDefinition` or `DevFieldDefinition`) and the definition's `endian`: `nil` for
+  # an unknown field or an invalid value.
+  @doc false
+  @spec read_field_raw_value(binary(), :little | :big, struct()) :: term()
+  def read_field_raw_value(bin, endian, field_def) do
+    invalid_to_nil(read_field(bin, endian, field_def))
+  end
+
+  defp invalid_to_nil(:invalid), do: nil
+  defp invalid_to_nil(value), do: value
+
+  defp read_field(_bin, _endian, %{field: nil}), do: nil
+  defp read_field(bin, endian, field_def), do: read_value(bin, endian, field_def)
+
   defp read_value(bin, _endian, %{base_type: %{name: :string}}) do
     case consume_string_until_null_or_end(bin) do
       [] -> :invalid
@@ -685,7 +794,7 @@ defmodule ExtFit.Decode do
         {:ok, new_result ++ result, rest, state}
 
       {:error, error, new_result, rest} ->
-        {:error, error, new_result, rest}
+        {:error, error, new_result ++ result, rest}
     end
   end
 

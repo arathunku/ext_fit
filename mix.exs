@@ -26,6 +26,8 @@ defmodule ExtFit.MixProject do
         "test/perf/bench.exs",
         "test/perf/golden.exs",
         "test/perf/support.exs",
+        "test/support/byte_diff.exs",
+        "test/support/encode_manifest.exs",
         "test/support/fixtures.exs"
       ],
       dialyzer: [

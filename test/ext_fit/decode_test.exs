@@ -22,20 +22,19 @@ defmodule ExtFit.DecodeTest do
   # Fixtures left out of the decode invariants, and why. Each one must still fail to decode.
   @invariants_skipped %{
     "strava-android-app-201.10-b1218918.fit" =>
-      "decoding stops at an undefined local message (Missing mesg num: 9), pinned in its own test"
+      "decoding stops at an undefined local message (Missing mesg num: 11), pinned in its own test"
   }
 
   # What Decode.decode/1 does today with each file in invalid/: {:ok, record count, FitCrc records'
-  # {crc, matched}}, {:error, message, record count, bytes left} or {:raise, exception}. The owner of
+  # {crc, matched}} or {:error, message, record count, bytes left}. The owner of
   # framing and error handling may change these outcomes deliberately, the pin is updated with it.
   @invalid_outcomes %{
-    "activity-activity-filecrc.fit" => {:ok, 68, [{41_429, nil}, {45_525, nil}]},
-    "activity-filecrc.fit" => {:ok, 34, [{45_525, nil}]},
-    "activity-settings-corruptheader.fit" =>
-      {:raise, %FunctionClauseError{module: Decode, function: :read_fit_header, arity: 2}},
-    "activity-settings-nodata.fit" => {:error, "couldn't read definition", 34, 2},
-    "activity-unexpected-eof.fit" => {:raise, %MatchError{term: ""}},
-    "elemnt-bolt-no-application-id-inside-developer-data-id.fit" => {:ok, 190, [{7039, nil}]}
+    "activity-activity-filecrc.fit" => {:ok, 68, [{41_429, true}, {45_525, false}]},
+    "activity-filecrc.fit" => {:ok, 34, [{45_525, false}]},
+    "activity-settings-corruptheader.fit" => {:error, "Invalid type frame: \".GIT\"", 34, 83},
+    "activity-settings-nodata.fit" => {:error, "Invalid architecture: 10", 35, 3},
+    "activity-unexpected-eof.fit" => {:error, "Truncated data message, local mesg num: 5", 32, 17},
+    "elemnt-bolt-no-application-id-inside-developer-data-id.fit" => {:ok, 190, [{7039, true}]}
   }
 
   test "reads Activity.fit file" do
@@ -53,7 +52,11 @@ defmodule ExtFit.DecodeTest do
              type_frame: ".FIT"
            }
 
-    assert List.last(records) == %FitCrc{crc: 41_429, __chunk__: %Chunk{index: 33, offset: 769, size: 2}}
+    assert List.last(records) == %FitCrc{
+             crc: 41_429,
+             matched: true,
+             __chunk__: %Chunk{index: 33, offset: 769, size: 2}
+           }
   end
 
   test "reads Settings.fit file" do
@@ -83,7 +86,7 @@ defmodule ExtFit.DecodeTest do
 
     assert header == %FitHeader{
              body_size: 162,
-             crc: %FitCrc{crc: 53_438, matched: nil},
+             crc: %FitCrc{crc: 53_438, matched: true},
              header_size: 14,
              profile_ver: 1640,
              proto_ver: 32,
@@ -102,7 +105,7 @@ defmodule ExtFit.DecodeTest do
 
     assert header == %FitHeader{
              body_size: 715_710,
-             crc: %FitCrc{crc: 23_070, matched: nil},
+             crc: %FitCrc{crc: 23_070, matched: true},
              header_size: 14,
              profile_ver: 2027,
              proto_ver: 32,
@@ -247,7 +250,7 @@ defmodule ExtFit.DecodeTest do
     assert hd(records) == %FitHeader{
              body_size: 58_949,
              __chunk__: %Chunk{index: 0, offset: 0, size: 14},
-             crc: %FitCrc{crc: 46_851, matched: nil},
+             crc: %FitCrc{crc: 46_851, matched: true},
              header_size: 14,
              profile_ver: 2032,
              proto_ver: 16,
@@ -439,14 +442,16 @@ defmodule ExtFit.DecodeTest do
   end
 
   test "reads invalid strava product strava-android-app-201.10-b1218918.fit file" do
-    {:error, _message, records, _rest} =
+    {:error, message, records, rest} =
       "strava-android-app-201.10-b1218918.fit"
       |> read_file()
       |> Decode.decode()
 
+    assert message == "Missing mesg num: 11"
+    assert byte_size(rest) == 70_762
     assert length(records) == 503
 
-    assert field_data_values(Enum.slice(records, 1..1)) == [
+    assert field_data_values(Enum.slice(records, 2..2)) == [
              [
                {:manufacturer, 265},
                {:product, 102},
@@ -607,6 +612,83 @@ defmodule ExtFit.DecodeTest do
     end
   end
 
+  describe "crc verification" do
+    test "only the corrupted fixtures have a CRC that does not match" do
+      crcs =
+        Enum.flat_map(ExtFit.Fixtures.decoded(), fn %{name: name, records: records} ->
+          {_, entries} = Enum.reduce(records, {-1, []}, &collect_crc(&1, &2, name))
+          entries
+        end)
+
+      assert crcs |> Enum.filter(&(elem(&1, 3) == false)) |> Enum.map(&Tuple.delete_at(&1, 3)) |> Enum.sort() == [
+               {"invalid/activity-activity-filecrc.fit", 1, :file},
+               {"invalid/activity-filecrc.fit", 0, :file}
+             ]
+
+      assert Enum.count(crcs, &(elem(&1, 2) == :file and elem(&1, 3) == true)) == 47
+      assert Enum.any?(crcs, &(elem(&1, 2) == :header and elem(&1, 3) == true))
+    end
+
+    test "verify_crc: false leaves every matched nil" do
+      {:ok, records} = "DeveloperData.fit" |> read_file() |> Decode.decode(verify_crc: false)
+
+      assert %FitHeader{crc: %FitCrc{crc: 53_438, matched: nil}} = hd(records)
+      assert %FitCrc{matched: nil} = List.last(records)
+    end
+
+    test "a stored file CRC of 0x0000 is verified like any other value" do
+      file = read_file("WeightScaleSingleUser.fit")
+      zeroed = binary_part(file, 0, byte_size(file) - 2) <> <<0, 0>>
+
+      {:ok, records} = Decode.decode(zeroed)
+
+      assert %FitCrc{crc: nil, matched: false} = List.last(records)
+    end
+
+    test "a corrupted file CRC does not match" do
+      file = read_file("WeightScaleSingleUser.fit")
+      body_size = byte_size(file) - 2
+      <<body::binary-size(^body_size), crc::16-little>> = file
+      corrupted = body <> <<Bitwise.bxor(crc, 1)::16-little>>
+
+      {:ok, records} = Decode.decode(corrupted)
+
+      assert %FitCrc{matched: false} = List.last(records)
+    end
+
+    test "every file of a chained binary is verified against its own bytes" do
+      file = read_file("DeveloperData.fit")
+
+      {:ok, records} = Decode.decode(file <> file)
+
+      assert [true, true] = for(%FitHeader{crc: %FitCrc{matched: matched}} <- records, do: matched)
+      assert [true, true] = for(%FitCrc{matched: matched} <- records, do: matched)
+    end
+
+    test "a corrupted header CRC does not match" do
+      file = read_file("DeveloperData.fit")
+      <<prefix::binary-size(12), crc::16-little, rest::binary>> = file
+      corrupted = <<prefix::binary, Bitwise.bxor(crc, 1)::16-little, rest::binary>>
+
+      {:ok, records} = Decode.decode(corrupted)
+
+      assert %FitHeader{crc: %FitCrc{crc: crc_value, matched: false}} = hd(records)
+      assert crc_value == Bitwise.bxor(crc, 1)
+      # the trailing CRC covers the header too, so the corrupted byte breaks it as well
+      assert %FitCrc{matched: false} = List.last(records)
+    end
+  end
+
+  defp collect_crc(%FitHeader{crc: crc}, {index, entries}, name) do
+    {index + 1, [{name, index + 1, :header, crc && crc.matched} | entries]}
+  end
+
+  defp collect_crc(%FitCrc{matched: matched}, {index, entries}, name) do
+    {index, [{name, index, :file, matched} | entries]}
+  end
+
+  defp collect_crc(_record, acc, _name), do: acc
+
   defp read_file(name) do
     path = Path.join(@files, name)
     {:ok, file} = File.open(path, [:binary, :read])
@@ -621,8 +703,6 @@ defmodule ExtFit.DecodeTest do
       {:ok, records} -> {:ok, length(records), for(%FitCrc{} = crc <- records, do: {crc.crc, crc.matched})}
       {:error, message, records, rest} -> {:error, message, length(records), byte_size(rest)}
     end
-  rescue
-    error -> {:raise, error}
   end
 
   defp ok_records(_filename, _opts, {:ok, records}), do: records

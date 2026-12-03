@@ -189,13 +189,17 @@ defmodule ExtFit.Types.FieldDefinition do
   Layout of one field in an `ExtFit.Record.FitDefinition`: field number `:num`,
   `:size` in bytes and the profile `:field` (`nil` if unknown). `:base_type` is
   the file's, or `:byte` when `:size` is not a multiple of its size.
+  `:base_type_byte` is the base type byte as stored in the file (0..255), with the
+  endian-ability bit and the original type even when `:base_type` fell back to `:byte`.
   """
-  defstruct field: nil, num: nil, base_type: nil, size: nil
+  @derive {Inspect, except: ~w(base_type_byte)a}
+  defstruct field: nil, num: nil, base_type: nil, base_type_byte: nil, size: nil
 
   @type t() :: %__MODULE__{
           num: non_neg_integer(),
           field: nil | ExtFit.Types.Field.t(),
           base_type: ExtFit.Types.BaseType.t(),
+          base_type_byte: 0..255,
           size: non_neg_integer()
         }
 end
@@ -241,16 +245,21 @@ defmodule ExtFit.Types.FieldData do
     * `:units` - copied from the field; processors may overwrite it.
     * `:value_label` - enum name (a string, or a boolean for `bool` fields), set by
       `ExtFit.Processor.DefaultProcessor` when the field's type names the value.
+    * `:bytes` - the field's stored bytes, a sub-binary of the decoded input. Set only
+      on a field that maps to one `:field_def` of the file's definition; `nil` for
+      expanded components and the compressed-header timestamp.
   """
   alias ExtFit.Field
 
+  @derive {Inspect, except: ~w(bytes)a}
   defstruct field_def: nil,
             field: nil,
             parent_field: nil,
             value: nil,
             raw_value: nil,
             units: nil,
-            value_label: nil
+            value_label: nil,
+            bytes: nil
 
   @type t() :: %__MODULE__{
           field_def:
@@ -263,7 +272,8 @@ defmodule ExtFit.Types.FieldData do
           value: any(),
           raw_value: nil | number() | String.t() | list(number() | nil),
           units: nil | String.t(),
-          value_label: nil | String.t() | boolean()
+          value_label: nil | String.t() | boolean(),
+          bytes: nil | binary()
         }
 
   @doc """

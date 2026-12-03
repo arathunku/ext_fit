@@ -63,6 +63,11 @@ reason instead of a CSV. A file that can't decode cleanly needs an `@invariants_
 reason in `decode_test.exs` (and is still pinned by its own test). A file in `test/support/files/invalid`
 needs an `@invalid_outcomes` entry in `decode_test.exs` pinning what decoding it does.
 
+`test/support/encode_manifest.exs` pins, per fixture and reason, the payloads `ExtFit.Encode.encode/2` with
+`field_bytes: :ignore` can't reproduce; `test/ext_fit/encode_strict_test.exs` fails on any new, changed or
+vanished entry (a new fixture, an SDK bump or a decoder fix). Regenerate it with
+`EXT_FIT_REGEN_MANIFEST=1 mix test test/ext_fit/encode_strict_test.exs` (the run fails on purpose) and review the diff.
+
 ### Performance
 
 `test/perf` holds repo-local scripts (not published) to check that a performance change leaves decoded

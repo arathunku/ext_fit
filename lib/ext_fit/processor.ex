@@ -1,6 +1,11 @@
 defmodule ExtFit.Processor do
   @moduledoc """
   Defines behaviour for processing records and field data.
+
+  `ExtFit.Encode` writes processed records back to a FIT binary. A processor may change `:value`,
+  `:units` and `:value_label` of a field, but must leave the definitions, `:raw_value`, `:bytes`,
+  `:field_def` and the order of the fields untouched, otherwise `ExtFit.Encode.encode/2` returns
+  `:definition_mismatch` or `:stale_field_bytes`.
   """
 
   alias ExtFit.Record.FitData
