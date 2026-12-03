@@ -539,7 +539,7 @@ defmodule ExtFit.Decode do
             {value, put_in(state, [:last_hr_start_timestamp], state.last_timestamp)}
 
           record_name == :hr && field_name == :event_timestamp && is_list(value) ->
-            {Enum.map(value, &(&1 + state.last_hr_start_timestamp)), state}
+            {Enum.map(value, &(&1 && &1 + state.last_hr_start_timestamp)), state}
 
           record_name == :hr && field_name == :event_timestamp && is_number(value) ->
             {value + state.last_hr_start_timestamp, state}
@@ -574,41 +574,26 @@ defmodule ExtFit.Decode do
 
     case Map.get(field, :array) || values do
       true ->
-        read_values_array(bin, invalid, endian, name, size, values)
+        read_values_array(bin, invalid, endian, name, size)
 
       1 ->
         read_single_value(bin, invalid, endian, name, size)
 
       n when is_integer(n) and n > 1 ->
-        read_values_array(bin, invalid, endian, name, size, values)
+        read_values_array(bin, invalid, endian, name, size)
     end
   end
 
-  defp read_values_array(bin, invalid, endian, name, size, values_count) do
-    bin_size = byte_size(bin)
+  # One slot per element, as in the FIT SDKs (JS stream.js readValue, Python decoder.py): an array is
+  # invalid when every element is, a byte array keeps all its bytes, any other array has nil in the
+  # slot of an invalid element.
+  defp read_values_array(bin, invalid, endian, name, size) do
+    values = for <<v::binary-size(^size) <- bin>>, do: read_single_value(v, invalid, endian, name, size)
 
-    0..values_count
-    |> Enum.filter(&(&1 < values_count))
-    |> Enum.reduce({[], bin}, fn start_idx, {values, bin} ->
-      if start_idx * size > bin_size do
-        {values, <<>>}
-      else
-        <<v::binary-unit(8)-size(^size), rest::binary>> = bin
-
-        v
-        |> read_single_value(invalid, endian, name, size)
-        |> case do
-          :invalid ->
-            {values, rest}
-
-          decoded_raw_value ->
-            {[decoded_raw_value | values], rest}
-        end
-      end
-    end)
-    |> case do
-      {[], _} -> :invalid
-      {values, _} -> Enum.reverse(values)
+    cond do
+      Enum.all?(values, &(&1 == :invalid)) -> :invalid
+      name == :byte -> :binary.bin_to_list(bin)
+      true -> Enum.map(values, &if(&1 == :invalid, do: nil, else: &1))
     end
   end
 

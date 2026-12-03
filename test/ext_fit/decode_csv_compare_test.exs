@@ -93,8 +93,9 @@ defmodule ExtFit.DecodeCsvCompareTest do
   test "merging duplicate fields does not renormalize already normalized values" do
     big = normalize_value("9007199254740993")
 
-    assert collapse([big, big]) == [big, big]
-    assert collapse([big, ""]) == big
+    assert merge_duplicate(big, big) == [big, big]
+    assert merge_duplicate(big, "") == big
+    assert merge_duplicate("", big) == big
   end
 
   test "known bug entries name a file that is compared" do
@@ -208,15 +209,21 @@ defmodule ExtFit.DecodeCsvCompareTest do
   defp declared_base_type(type), do: Map.get(type, :base_type, type)
 
   defp record_values(record) do
+    byte_fields = base_type_fields(record, :byte)
+
     record
     |> field_data_values()
-    |> Enum.map(fn {name, value} -> {normalize_name(name), normalize_value(value)} end)
+    |> Enum.map(fn {name, value} ->
+      value = if to_string(name) in byte_fields, do: as_csv_bytes(value), else: value
+
+      {normalize_name(name), normalize_value(value)}
+    end)
     |> Enum.filter(fn {name, _} -> name not in @dropped_fields end)
     |> Enum.reduce([], fn {name, value}, acc ->
       if Enum.find(acc, &(elem(&1, 0) == name)) do
         Enum.map(acc, fn
           {^name, found_value} ->
-            {name, [found_value, value] |> List.flatten() |> collapse()}
+            {name, merge_duplicate(found_value, value)}
 
           elem ->
             elem
@@ -242,7 +249,6 @@ defmodule ExtFit.DecodeCsvCompareTest do
 
       values =
         value
-        |> String.trim_trailing("||")
         |> String.split("|")
         |> drop_invalid_expansion(Map.get(invalid_expansions, name), decoded_count(record_values, name))
 
@@ -317,6 +323,12 @@ defmodule ExtFit.DecodeCsvCompareTest do
     end
   end
 
+  # FitCSVTool quirk Q6: Java marks each invalid array element on its own, bytes included, so a 0xFF
+  # inside a byte array prints as an empty slot ("168||36"), ext_fit keeps the byte like JS
+  # stream.js:215-228 and Python decoder.py:370-385. A 255 in a byte array compares as an empty slot.
+  defp as_csv_bytes(values) when is_list(values), do: Enum.map(values, &if(&1 == 255, do: nil, else: &1))
+  defp as_csv_bytes(value), do: value
+
   # FitCSVTool quirk Q4: Java splits a string field on every null byte and prints each
   # non-trailing piece (FieldBase.java:1148-1149 `split("\0")`, sport.name "bike|r track|..."),
   # ext_fit stops at the first null like JS stream.js:173-183. The CSV value of a string field is
@@ -390,15 +402,19 @@ defmodule ExtFit.DecodeCsvCompareTest do
     end
   end
 
-  # Drops empty slots and unwraps a single value, for values that are already normalized.
-  # Hides bug 6 (ext_fit arrays drop invalid elements, FitCSVTool keeps an empty slot), remove
-  # with its fix.
+  # A field decoded twice in a record (its own value and a component's) prints once in the CSV when
+  # one of them is invalid: ext_fit keeps the invalid one as nil, FitCSVTool leaves it out.
+  def merge_duplicate("", value), do: value
+  def merge_duplicate(found_value, ""), do: found_value
+  def merge_duplicate(found_value, value), do: [found_value, value] |> List.flatten() |> collapse()
+
+  # Unwraps a single value, for values that are already normalized. FitCSVTool quirk Q6: Java prints
+  # an all-invalid array as one empty slot per element ("||"), ext_fit decodes it as a single nil like
+  # the JS and Python SDKs, so an array of empty slots compares as one empty value.
+  def collapse([v]), do: v
+
   def collapse(values) do
-    case Enum.filter(values, &(&1 != "")) do
-      [] -> ""
-      [v] -> v
-      list -> list
-    end
+    if Enum.all?(values, &(&1 == "")), do: "", else: values
   end
 
   # Integer.parse first: a Float would lose the digits of an integer above 2^53.

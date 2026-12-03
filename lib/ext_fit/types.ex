@@ -225,7 +225,9 @@ defmodule ExtFit.Types.FieldData do
       `date_time`, `NaiveDateTime` for `local_date_time`, degrees for semicircles,
       `DateTime` for `hr` event timestamps). `nil` for invalid or unknown fields.
     * `:raw_value` - the stored value; `nil` if invalid or unknown (bytes are not
-      read). Arrays drop invalid elements, accumulated components hold the
+      read). An array keeps one slot per element: a byte array keeps its `0xFF`
+      bytes, any other array has `nil` for an invalid element, and an array whose
+      elements are all invalid is `nil`. Accumulated components hold the
       accumulated value, strings are decoded (an empty or all-null string is invalid).
       For the compressed-header timestamp it is the 5-bit time offset.
     * `:field` - `ExtFit.Types.Field`, `ExtFit.Types.Subfield` (once resolved),
@@ -259,7 +261,7 @@ defmodule ExtFit.Types.FieldData do
           field: nil | ExtFit.Types.Field.t() | ExtFit.Types.Subfield.t() | ExtFit.Types.DevField.t(),
           parent_field: nil | ExtFit.Types.Field.t() | ExtFit.Types.ComponentField.t(),
           value: any(),
-          raw_value: nil | number() | String.t() | list(number()),
+          raw_value: nil | number() | String.t() | list(number() | nil),
           units: nil | String.t(),
           value_label: nil | String.t() | boolean()
         }

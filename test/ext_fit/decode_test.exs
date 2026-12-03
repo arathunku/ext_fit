@@ -200,6 +200,28 @@ defmodule ExtFit.DecodeTest do
            ]
   end
 
+  test "an array keeps an invalid element as nil in its slot - Settings.fit" do
+    [bike_profile | _] =
+      "Settings.fit"
+      |> read_file()
+      |> Decode.decode!()
+      |> Record.records_by_message(:bike_profile)
+
+    assert [%{raw_value: [39, 53, nil, nil], value: [39, 53, nil, nil]}] =
+             Record.fields_by_name(bike_profile, :front_gear)
+  end
+
+  test "a byte array keeps its 0xFF bytes - event_timestamp.fit" do
+    # CSV line 4851, FitCSVTool prints the 0xFF byte as an empty slot: "168||36|40|...".
+    raw_values =
+      for hr <- "event_timestamp.fit" |> read_file() |> Decode.decode!() |> Record.records_by_message(:hr),
+          %{raw_value: raw_value} <- Record.fields_by_name(hr, :event_timestamp_12),
+          Enum.take(raw_value, -4) == [227, 41, 65, 65],
+          do: raw_value
+
+    assert raw_values == [[168, 255, 36, 40, 5, 130, 74, 123, 227, 41, 65, 65]]
+  end
+
   test "ensure compressed values are shifted and scaled - event_timestamp.fit" do
     filename = "event_timestamp.fit"
     file = read_file(filename)
@@ -290,6 +312,30 @@ defmodule ExtFit.DecodeTest do
     data = Enum.find(fields, &(&1.field && &1.field.num == 3))
 
     assert %ExtFit.Types.Field{name: :data} = data.field
+  end
+
+  test "an hr event_timestamp array keeps an invalid element as nil" do
+    body =
+      IO.iodata_to_binary([
+        # hr (132) definition, local message 0: timestamp (num 253, uint32),
+        # event_timestamp_12 (num 10, 12 bytes), event_timestamp (num 9, 2 x uint32)
+        <<0x40, 0, 0, 132::16-little, 3, 253, 4, 0x86, 10, 12, 0x0D, 9, 8, 0x86>>,
+        # hr data: timestamp = 1000 (the hr start offset), event_timestamp_12 without
+        # valid components, event_timestamp = [2048, invalid]
+        <<0x00, 1000::32-little>>,
+        :binary.copy(<<0xFF>>, 12),
+        <<2048::32-little, 0xFFFFFFFF::32-little>>
+      ])
+
+    header = <<14, 16, 100::16-little, byte_size(body)::32-little, ".FIT", 0, 0>>
+
+    {:ok, records} = Decode.decode(header <> body <> <<0, 0>>)
+
+    [hr] = Record.records_by_message(records, :hr)
+
+    # event_timestamp_12 present sends the record through DefaultProcessor's hr branch.
+    assert [%{raw_value: nil}] = Record.fields_by_name(hr, :event_timestamp_12)
+    assert [%{value: [1002.0, nil]}] = Record.fields_by_name(hr, :event_timestamp)
   end
 
   test "subfields keep the profile order - WorkoutRepeatGreaterThanStep.fit" do

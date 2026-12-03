@@ -23,11 +23,16 @@
   before, both were `[]`
 - A component source field whose array value is entirely invalid no longer expands into component values, as in
   the FIT SDK; before, an all-`0xFF` `compressed_speed_distance` added speed 40.95 and distance 255.94 to the record
+- Arrays keep one slot per element, as in the FIT SDK: an invalid element is `nil` in its slot and a byte array
+  keeps its `0xFF` bytes; before, invalid elements were dropped and later elements moved up (`bike_profile`
+  `front_gear` `<<39, 53, 0, 0>>` decoded as `[39, 53]`)
 
 ### Backwards incompatible changes
 
 - FIT profile 21.222: `segment_leaderboard_type` value 9 now decodes as `"carrot"` (was `"rival"`);
   `"rival"` moved to 11
+- An array `raw_value` and `value` keep the length of the field in the file and may hold `nil` elements
+  (`bike_profile` `front_gear` `[39, 53, nil, nil]`, was `[39, 53]`); a byte array keeps its `255` elements
 - FIT profile 21.222: existing fields gain subfields (for example `session.total_cycles` resolves to
   `total_pushes` or `total_reps` for some sports) and new fields get names (`session` field 211 is
   `avg_grade_adjusted_speed`), so `FieldData.field` and names change for such files
