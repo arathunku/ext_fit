@@ -48,21 +48,11 @@ defmodule ExtFit.Perf.SupportTest do
     end
   end
 
-  describe "median/1" do
-    test "is the middle value for an odd count" do
-      assert Support.median([5, 1, 3]) == 3
-    end
-
-    test "is the rounded mean of the middle pair for an even count" do
-      assert Support.median([4, 1, 3, 2]) == 3
-    end
-  end
-
   describe "parse_args/2" do
     test "drops a leading separator and splits positional arguments from switches" do
-      argv = ["--", "tmp/x", "--only", "A*", "--runs", "2"]
+      argv = ["--", "tmp/x", "--only", "A*", "--time", "2"]
 
-      assert {[only: "A*", runs: 2], ["tmp/x"]} = Support.parse_args(argv, only: :string, runs: :integer)
+      assert {[only: "A*", time: 2], ["tmp/x"]} = Support.parse_args(argv, only: :string, time: :integer)
     end
 
     test "fails on an unknown switch" do
@@ -167,14 +157,18 @@ defmodule ExtFit.Perf.SupportTest do
     end
   end
 
-  describe "positive!/2" do
-    test "returns a positive integer" do
-      assert Support.positive!(1, "--runs") == 1
+  describe "at_least!/3" do
+    test "returns an integer that reaches the minimum" do
+      assert Support.at_least!(1, 1, "--time") == 1
+      assert Support.at_least!(0, 0, "--warmup") == 0
     end
 
-    test "raises naming the switch for zero or a negative number" do
-      assert_raise ArgumentError, ~r/--runs must be at least 1, got 0/, fn -> Support.positive!(0, "--runs") end
-      assert_raise ArgumentError, ~r/--runs/, fn -> Support.positive!(-3, "--runs") end
+    test "raises naming the switch and the minimum for a smaller number" do
+      assert_raise ArgumentError, ~r/--time must be at least 1, got 0/, fn -> Support.at_least!(0, 1, "--time") end
+
+      assert_raise ArgumentError, ~r/--warmup must be at least 0, got -3/, fn ->
+        Support.at_least!(-3, 0, "--warmup")
+      end
     end
   end
 
@@ -187,16 +181,6 @@ defmodule ExtFit.Perf.SupportTest do
       assert_raise ArgumentError, ~r/unexpected arguments: stray more\nusage: x/, fn ->
         Support.no_positional!(["stray", "more"], "usage: x")
       end
-    end
-  end
-
-  describe "save_term!/2" do
-    @tag :tmp_dir
-    test "creates the parent directory and writes a readable term", %{tmp_dir: dir} do
-      file = Path.join([dir, "nested", "deeper", "out.etf"])
-
-      assert Support.save_term!(file, %{a: 1.0}) == :ok
-      assert file |> File.read!() |> :erlang.binary_to_term() === %{a: 1.0}
     end
   end
 

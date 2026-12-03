@@ -34,21 +34,17 @@ defmodule ExtFit.Perf.Support do
     paths
   end
 
-  @doc "Returns `value` when it is an integer of at least 1, raises naming `switch` otherwise."
-  def positive!(value, _switch) when is_integer(value) and value >= 1, do: value
-  def positive!(value, switch), do: raise(ArgumentError, "#{switch} must be at least 1, got #{value}")
+  @doc "Returns `value` when it is an integer of at least `minimum`, raises naming `switch` otherwise."
+  def at_least!(value, minimum, _switch) when is_integer(value) and value >= minimum, do: value
+
+  def at_least!(value, minimum, switch),
+    do: raise(ArgumentError, "#{switch} must be at least #{minimum}, got #{value}")
 
   @doc "Raises `ArgumentError` with `usage` when `positional` is not empty."
   def no_positional!([], _usage), do: :ok
 
   def no_positional!(positional, usage) do
     raise ArgumentError, "unexpected arguments: #{Enum.join(positional, " ")}\n#{usage}"
-  end
-
-  @doc "Writes `term` to `file`, creating its parent directory."
-  def save_term!(file, term) do
-    file |> Path.dirname() |> File.mkdir_p!()
-    File.write!(file, :erlang.term_to_binary(term))
   end
 
   @doc """
@@ -318,18 +314,5 @@ defmodule ExtFit.Perf.Support do
 
   defp record_difference([old | olds], [new | news], index) do
     if old === new, do: record_difference(olds, news, index + 1), else: {index, old, new}
-  end
-
-  @doc "Median of a non-empty list of integers, rounded for an even count."
-  def median(values) do
-    sorted = Enum.sort(values)
-    count = length(sorted)
-    middle = div(count, 2)
-
-    if rem(count, 2) == 1 do
-      Enum.at(sorted, middle)
-    else
-      round((Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)) / 2)
-    end
   end
 end

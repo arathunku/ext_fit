@@ -81,7 +81,7 @@ output identical and to measure the speedup. Run them from the repository root w
 
    ```sh
    mix run test/perf/golden.exs -- record            # writes tmp/golden/*.etf, or pass a DIR
-   mix run test/perf/bench.exs -- --runs 5 --save tmp/bench-before.etf
+   mix run test/perf/bench.exs -- --save tmp/bench.benchee --tag before
    ```
 
    The snapshots cover the `invalid/` fixtures too (a decode that raises is recorded as the exception
@@ -95,12 +95,25 @@ output identical and to measure the speedup. Run them from the repository root w
 
    ```sh
    mix run test/perf/golden.exs -- check
-   mix run test/perf/bench.exs -- --runs 5 --compare tmp/bench-before.etf
+   mix run test/perf/bench.exs -- --compare tmp/bench.benchee
    ```
 
-   `bench` prints the median and minimum time per fixture and the sum of medians. With `--compare` it
-   also prints old and new medians and the speedup (old over new). Run `--save` and `--compare` with the
-   same `MIX_ENV`, as timings differ between environments.
+   `bench` runs [Benchee](https://hexdocs.pm/benchee) and prints, per fixture, run time, memory and
+   reduction count. `--compare` loads the saved run and prints it next to the new one as `decode (before)`
+   against `decode`, with the relative difference. Memory and reductions vary by a few percent between runs
+   of identical code (the first run is the coldest), run time more, so treat small differences as noise and
+   compare run time only when the machine is otherwise idle. `--time` and `--warmup` set the
+   seconds spent per fixture (default 3 and 1). Run `--save` and `--compare` with the same `MIX_ENV`, as
+   timings differ between environments.
+
+   To compare two revisions, save from the older checkout and run the newer script there, as the script
+   benchmarks the `ext_fit` of the directory it runs in. The older checkout needs the `benchee`
+   dependency from `mix.exs` too (copy that line in and run `mix deps.get`):
+
+   ```sh
+   cd /path/to/old && mix run /path/to/new/test/perf/bench.exs -- --save tmp/bench.benchee --tag old
+   cd /path/to/new && mix run test/perf/bench.exs -- --compare /path/to/old/tmp/bench.benchee --save tmp/bench.benchee --tag new
+   ```
 
    To see which decoded values a change altered, `mix run test/perf/golden.exs -- diff tmp/golden` lists
    each differing field (compared by position) as `file.set  record_index  message.field  old -> new`,
