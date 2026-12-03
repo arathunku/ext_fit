@@ -27,8 +27,11 @@ defmodule ExtFit.MixProject do
         "test/perf/golden.exs",
         "test/perf/support.exs",
         "test/support/byte_diff.exs",
+        "test/support/decode_perf.exs",
+        "test/support/decode_perf_baseline.exs",
         "test/support/encode_manifest.exs",
-        "test/support/fixtures.exs"
+        "test/support/fixtures.exs",
+        "test/support/manifest_source.exs"
       ],
       dialyzer: [
         ignore_warnings: ".dialyzer_ignore.exs",

@@ -5,6 +5,7 @@ defmodule ExtFit.EncodeStrictTest do
 
   alias ExtFit.Encode
   alias ExtFit.Encode.Value
+  alias ExtFit.ManifestSource
   alias ExtFit.Record.FitData
   alias ExtFit.Types.DevFieldDefinition
   alias ExtFit.Types.FieldData
@@ -128,15 +129,5 @@ defmodule ExtFit.EncodeStrictTest do
     @header <> (("%{" <> entries <> "}") |> Code.format_string!() |> IO.iodata_to_binary()) <> "\n"
   end
 
-  # The project formatter (Styler) writes integers of five digits or more with underscores.
-  defp count_source({reason, count}) do
-    digits = Integer.to_string(count)
-
-    digits =
-      if count >= 10_000,
-        do: digits |> String.reverse() |> String.replace(~r/\d{3}(?=\d)/, "\\0_") |> String.reverse(),
-        else: digits
-
-    "#{reason}: #{digits}"
-  end
+  defp count_source({reason, count}), do: "#{reason}: #{ManifestSource.integer(count)}"
 end

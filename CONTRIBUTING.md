@@ -68,6 +68,17 @@ needs an `@invalid_outcomes` entry in `decode_test.exs` pinning what decoding it
 vanished entry (a new fixture, an SDK bump or a decoder fix). Regenerate it with
 `EXT_FIT_REGEN_MANIFEST=1 mix test test/ext_fit/encode_strict_test.exs` (the run fails on purpose) and review the diff.
 
+`test/support/decode_perf_baseline.exs` pins what decoding five representative fixtures costs: allocated
+words, peak heap words and reductions. `test/ext_fit/decode_perf_test.exs` fails when allocated words grow
+more than 10% or peak heap more than 15% over the baseline (differences under 4,000 words never fail: the
+smallest fixture's heap moves in block-size steps), and when a metric drops more than 20% under it, so a
+gain gets locked in. Allocation moves by up to about 4% between runs of the same code; off-heap binaries
+are not counted. Reductions are recorded and printed but not gated: they move by up to 9% between runs
+of the same code. Regenerate with `EXT_FIT_REGEN_PERF_BASELINE=1 mix test test/ext_fit/decode_perf_test.exs`
+(the run fails on purpose) and review the diff. Numbers are only compared on the OTP release and Elixir
+major.minor they were recorded on; elsewhere the test prints a note and passes. CI runs OTP 28 and Elixir
+1.20 (`.github/workflows/elixir-quality-checks.yml`), so record the baseline on those.
+
 ### Performance
 
 `test/perf` holds repo-local scripts (not published) to check that a performance change leaves decoded
