@@ -151,26 +151,25 @@ defmodule ExtFit.Decode do
       __chunk__: chunk
     }
 
-    unless header_size in [12, 14] do
+    if header_size not in [12, 14] do
       Logger.warning("Header is not valid size, still trying to decode: #{inspect(header)}")
     end
 
-    case rest do
-      <<header_left::binary-size(header_left_size), rest::binary>> ->
-        header =
-          case header_left do
-            <<0, 0, _unknown_header::binary>> ->
-              header
+    <<header_left::binary-size(^header_left_size), rest::binary>> = rest
 
-            <<crc::integer-little-size(2)-unit(8), _unknown_header::binary>> ->
-              Map.put(header, :crc, %FitCrc{crc: crc})
+    header =
+      case header_left do
+        <<0, 0, _unknown_header::binary>> ->
+          header
 
-            <<>> ->
-              header
-          end
+        <<crc::integer-little-size(2)-unit(8), _unknown_header::binary>> ->
+          Map.put(header, :crc, %FitCrc{crc: crc})
 
-        {:ok, [header], rest, %{state | chunk: next_chunk}}
-    end
+        <<>> ->
+          header
+      end
+
+    {:ok, [header], rest, %{state | chunk: next_chunk}}
   end
 
   defp read_fit_crc(<<0, 0, rest::binary>>, state) do
@@ -191,7 +190,7 @@ defmodule ExtFit.Decode do
       if byte_size(data) < body_size do
         {data, <<>>}
       else
-        <<body::binary-size(body_size), rest::binary>> = data
+        <<body::binary-size(^body_size), rest::binary>> = data
         {body, rest}
       end
 
@@ -412,7 +411,7 @@ defmodule ExtFit.Decode do
     {fields, rest, state} =
       Enum.reduce(all_field_defs, {[], data, state}, fn field_def, {fields, rest, state} ->
         size = field_def.size
-        <<bin::binary-size(size), rest::binary>> = rest
+        <<bin::binary-size(^size), rest::binary>> = rest
         raw_value = if(field_def.field, do: read_value(bin, def_mesg.endian, field_def))
 
         fields = [
@@ -505,7 +504,7 @@ defmodule ExtFit.Decode do
   end
 
   defp resolve_field_data(
-         %Types.FieldData{field: field, raw_value: raw_value, value: value} = fd,
+         %FieldData{field: field, raw_value: raw_value, value: value} = fd,
          %FitDefinition{endian: endian} = def_mesg,
          state,
          fields
@@ -549,7 +548,7 @@ defmodule ExtFit.Decode do
             {value, state}
         end
 
-      field_data = %Types.FieldData{
+      field_data = %{
         fd
         | value: value,
           field: field,
@@ -591,7 +590,7 @@ defmodule ExtFit.Decode do
       if start_idx * size > bin_size do
         {values, <<>>}
       else
-        <<v::binary-unit(8)-size(size), rest::binary>> = bin
+        <<v::binary-unit(8)-size(^size), rest::binary>> = bin
 
         v
         |> read_single_value(invalid, endian, name, size)
@@ -620,19 +619,19 @@ defmodule ExtFit.Decode do
           :binary.decode_unsigned(v, endian)
 
         {:big, name} when name in ~w(sint16 sint32 sint64)a ->
-          <<v::unit(8)-size(size)-big-integer-signed>> = v
+          <<v::unit(8)-size(^size)-big-integer-signed>> = v
           v
 
         {:little, name} when name in ~w(sint16 sint32 sint64)a ->
-          <<v::unit(8)-size(size)-little-integer-signed>> = v
+          <<v::unit(8)-size(^size)-little-integer-signed>> = v
           v
 
         {:big, name} when name in ~w(float32 float64)a ->
-          <<v::unit(8)-size(size)-big-float>> = v
+          <<v::unit(8)-size(^size)-big-float>> = v
           v
 
         {:little, name} when name in ~w(float32 float64)a ->
-          <<v::unit(8)-size(size)-little-float>> = v
+          <<v::unit(8)-size(^size)-little-float>> = v
           v
       end
 
@@ -664,13 +663,13 @@ defmodule ExtFit.Decode do
   defp resolve_in_ref_fields([reffield | reffields], %Types.Subfield{} = subfield, field, values, endian) do
     match =
       Enum.find(values, fn
-        %Types.FieldData{field: %{num: num}, raw_value: raw_value} ->
-          num == reffield.num && reffield.raw_value == raw_value
-
-        %Types.FieldData{field: %Types.DevFieldDefinition{}} ->
+        %FieldData{field: %Types.DevField{}} ->
           false
 
-        %Types.FieldData{field: nil} ->
+        %FieldData{field: %{num: num}, raw_value: raw_value} ->
+          num == reffield.num && reffield.raw_value == raw_value
+
+        %FieldData{field: nil} ->
           false
       end)
 
@@ -793,7 +792,7 @@ defmodule ExtFit.Decode do
   defp upsert_dev_field(_state, nil, _params, _overwrite), do: raise("Missing dev data index")
 
   defp upsert_dev_field(state, dev_data_index, params, overwrite) do
-    existing_data = unless(overwrite, do: Map.get(state.dev_field_defs, dev_data_index)) || %{fields: %{}}
+    existing_data = if(!overwrite, do: Map.get(state.dev_field_defs, dev_data_index)) || %{fields: %{}}
 
     data =
       existing_data
@@ -821,7 +820,7 @@ defmodule ExtFit.Decode do
 
         case bytes do
           <<byte::8, rest::binary>> ->
-            acc = acc ||| (byte &&& Enum.at(@bit_mask, nbit)) >>> nbit <<< pos
+            acc = acc ||| ((byte &&& Enum.at(@bit_mask, nbit)) >>> nbit) <<< pos
 
             if nbit == 7 do
               {acc, rest}

@@ -10,9 +10,7 @@ defmodule ExtFit.DecodeTest do
   alias ExtFit.Record.FitDefinition
   alias ExtFit.Record.FitHeader
 
-  require Logger
-
-  doctest ExtFit.Decode
+  doctest Decode
 
   @files __DIR__ |> Path.join("../support/files") |> Path.expand()
 
@@ -23,7 +21,7 @@ defmodule ExtFit.DecodeTest do
     {:ok, records} = Decode.decode(file)
 
     assert hd(records) == %FitHeader{
-             __chunk__: %ExtFit.Chunk{index: 0, offset: 0, size: 12},
+             __chunk__: %Chunk{index: 0, offset: 0, size: 12},
              header_size: 12,
              proto_ver: 16,
              profile_ver: 100,
@@ -48,7 +46,7 @@ defmodule ExtFit.DecodeTest do
              profile_ver: 1300,
              body_size: 1271,
              crc: nil,
-             __chunk__: %ExtFit.Chunk{index: 0, offset: 0, size: 14}
+             __chunk__: %Chunk{index: 0, offset: 0, size: 14}
            }
   end
 
@@ -66,7 +64,7 @@ defmodule ExtFit.DecodeTest do
              profile_ver: 1640,
              proto_ver: 32,
              type_frame: ".FIT",
-             __chunk__: %ExtFit.Chunk{index: 0, offset: 0, size: 14}
+             __chunk__: %Chunk{index: 0, offset: 0, size: 14}
            }
   end
 
@@ -85,7 +83,7 @@ defmodule ExtFit.DecodeTest do
              profile_ver: 2027,
              proto_ver: 32,
              type_frame: ".FIT",
-             __chunk__: %ExtFit.Chunk{index: 0, offset: 0, size: 14}
+             __chunk__: %Chunk{index: 0, offset: 0, size: 14}
            }
 
     session = Enum.find(data_records, &(Record.name(&1) == :session && &1.__struct__ == FitData))
@@ -108,7 +106,7 @@ defmodule ExtFit.DecodeTest do
              profile_ver: 57,
              proto_ver: 0,
              type_frame: ".FIT",
-             __chunk__: %ExtFit.Chunk{index: 0, offset: 0, size: 12}
+             __chunk__: %Chunk{index: 0, offset: 0, size: 12}
            }
 
     compressed_speed_distance = data_records |> Enum.drop(26) |> Enum.take(3)
@@ -140,8 +138,8 @@ defmodule ExtFit.DecodeTest do
 
     assert hd(records) == %FitHeader{
              body_size: 58_949,
-             __chunk__: %ExtFit.Chunk{index: 0, offset: 0, size: 14},
-             crc: %ExtFit.Record.FitCrc{crc: 46_851, matched: nil},
+             __chunk__: %Chunk{index: 0, offset: 0, size: 14},
+             crc: %FitCrc{crc: 46_851, matched: nil},
              header_size: 14,
              profile_ver: 2032,
              proto_ver: 16,
@@ -191,6 +189,35 @@ defmodule ExtFit.DecodeTest do
     assert dev_field.field.name == "Form Power"
     assert dev_field.field.units == "Watts"
     assert dev_field.field.native_field_num == nil
+  end
+
+  test "developer fields do not take part in subfield resolution" do
+    body =
+      IO.iodata_to_binary([
+        # developer_data_id (207) definition, local message 0: 1 field (developer_data_index)
+        <<0x40, 0, 0, 207::16-little, 1, 3, 1, 2>>,
+        # developer_data_id data: developer index 0
+        <<0x00, 0>>,
+        # field_description (206) definition, local message 1: developer_data_index, field_definition_number, fit_base_type_id
+        <<0x41, 0, 0, 206::16-little, 3, 0, 1, 2, 1, 1, 2, 2, 1, 2>>,
+        # field_description data: developer 0, field number 0, base type uint8
+        <<0x01, 0, 0, 2>>,
+        # event (21) definition: data (num 3, uint32) plus dev field num 0 (1 byte, developer 0)
+        <<0x62, 0, 0, 21::16-little, 1, 3, 4, 0x86, 1, 0, 1, 0>>,
+        # event data: data = 5, dev field = 54 (the ref value of subfield auto_activity_detect_duration)
+        <<0x02, 5::32-little, 54>>
+      ])
+
+    header = <<14, 16, 100::16-little, byte_size(body)::32-little, ".FIT", 0, 0>>
+
+    {:ok, records} = Decode.decode(header <> body <> <<0, 0>>)
+
+    %FitData{fields: fields} =
+      Enum.find(records, &match?(%FitData{def_mesg: %FitDefinition{global_mesg_num: 21}}, &1))
+
+    data = Enum.find(fields, &(&1.field && &1.field.num == 3))
+
+    assert %ExtFit.Types.Field{name: :data} = data.field
   end
 
   test "reads invalid strava product strava-android-app-201.10-b1218918.fit file" do

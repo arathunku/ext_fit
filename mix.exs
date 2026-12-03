@@ -20,18 +20,23 @@ defmodule ExtFit.MixProject do
       """,
       aliases: aliases(),
       test_coverage: [tool: ExCoveralls],
-      preferred_cli_env: [
-        check: :test,
-        coveralls: :test,
-        "coveralls.detail": :test,
-        "coveralls.html": :test
-      ],
       dialyzer: [
         ignore_warnings: ".dialyzer_ignore.exs",
         plt_file: {:no_warn, "priv/plts/dialyzer.plt"},
         flags: [:error_handling, :unknown],
         # Error out when an ignore rule is no longer useful so we can remove it
         list_unused_filters: true
+      ]
+    ]
+  end
+
+  def cli do
+    [
+      preferred_envs: [
+        check: :test,
+        coveralls: :test,
+        "coveralls.detail": :test,
+        "coveralls.html": :test
       ]
     ]
   end
@@ -46,13 +51,13 @@ defmodule ExtFit.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:cldr_utils, "~> 2.24"},
-      {:excoveralls, "~> 0.18.0", only: [:dev, :test], runtime: false},
-      {:ex_doc, "~> 0.31", only: :dev, runtime: false},
+      {:cldr_utils, "~> 2.29"},
+      {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:csv, "~> 3.2", only: [:test]},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:styler, "~> 0.11", only: [:dev, :test], runtime: false}
+      {:styler, "~> 1.12", only: [:dev, :test], runtime: false}
     ]
   end
 

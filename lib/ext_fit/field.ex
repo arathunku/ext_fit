@@ -32,7 +32,7 @@ defmodule ExtFit.Field do
   @doc """
   Recursively searches for base type within a field
   """
-  @spec base_type(field) :: ExtFit.Types.BaseType.t()
+  @spec base_type(field) :: BaseType.t()
   def base_type(%BaseType{} = field), do: field
   def base_type(%{base_type: base_type}), do: base_type
   def base_type(%{type: type}), do: base_type(type)

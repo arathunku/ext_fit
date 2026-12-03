@@ -9,9 +9,9 @@ defmodule ExtFit.Profile do
 
   defmacro __using__(:types) do
     quote do
-      @before_compile {unquote(__MODULE__), :__compile_types_callbacks__}
-
       import ExtFit.Profile, only: [type: 3, type: 4]
+
+      @before_compile {unquote(__MODULE__), :__compile_types_callbacks__}
 
       Enum.each(unquote(@accumulating_types_attrs), fn attr ->
         Module.register_attribute(__MODULE__, attr, accumulate: true)
@@ -21,9 +21,9 @@ defmodule ExtFit.Profile do
 
   defmacro __using__(:messages) do
     quote do
-      @before_compile {unquote(__MODULE__), :__compile_messages_callbacks__}
-
       import ExtFit.Profile, only: [message: 2]
+
+      @before_compile {unquote(__MODULE__), :__compile_messages_callbacks__}
 
       Enum.each(unquote(@accumulating_messages_attrs), fn attr ->
         Module.register_attribute(__MODULE__, attr, accumulate: true)
@@ -115,9 +115,9 @@ defmodule ExtFit.Profile do
       end)
 
     quote do
-      @before_compile {unquote(__MODULE__), :__compile_message_mod_callbacks__}
-
       import ExtFit.Profile, only: [field: 4, field: 3]
+
+      @before_compile {unquote(__MODULE__), :__compile_message_mod_callbacks__}
 
       Module.register_attribute(__MODULE__, :extfit_struct_fields, accumulate: false)
       Module.register_attribute(__MODULE__, unquote(@accumulating_fields_attr), accumulate: true)
@@ -286,7 +286,7 @@ defmodule ExtFit.Profile do
       raise ArgumentError, "unknown option(s) #{inspect(opts)}"
     end
 
-    unless type_struct do
+    if !type_struct do
       raise ArgumentError, "the type #{inspect(type)} is unknown"
     end
 
@@ -307,7 +307,7 @@ defmodule ExtFit.Profile do
         {offset, opts} = Map.pop(opts, :offset, [])
         {bits, opts} = Map.pop(opts, :bits, [])
 
-        unless type_struct do
+        if !type_struct do
           raise ArgumentError, "the type #{inspect(type)} is unknown"
         end
 

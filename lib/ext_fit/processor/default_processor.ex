@@ -67,9 +67,6 @@ defmodule ExtFit.Processor.DefaultProcessor do
             %{field: %{type: %{values: %{^value => %{name: name}}}}} ->
               name
 
-            %{values: %{^value => %{name: name}}} ->
-              name
-
             _ ->
               nil
           end
