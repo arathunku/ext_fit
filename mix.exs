@@ -53,7 +53,7 @@ defmodule ExtFit.MixProject do
     [
       {:cldr_utils, "~> 2.29"},
       {:excoveralls, "~> 0.18", only: [:dev, :test], runtime: false},
-      {:ex_doc, "~> 0.40", only: :dev, runtime: false},
+      {:ex_doc, "~> 0.40", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:csv, "~> 3.2", only: [:test]},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
@@ -71,7 +71,8 @@ defmodule ExtFit.MixProject do
         "deps.unlock --check-unused",
         "test --warnings-as-errors",
         "dialyzer --format short",
-        "credo"
+        "credo",
+        "docs --warnings-as-errors"
       ]
     ]
   end

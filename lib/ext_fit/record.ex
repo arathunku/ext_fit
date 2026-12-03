@@ -1,5 +1,9 @@
 defmodule ExtFit.Record do
-  @moduledoc false
+  @moduledoc """
+  Helpers for the records returned by `ExtFit.Decode.decode/2`: header, CRC,
+  definition and data (see `t:t/0`). Look records up by message name and
+  filter fields by name.
+  """
   alias __MODULE__.FitCrc
   alias __MODULE__.FitData
   alias __MODULE__.FitDefinition

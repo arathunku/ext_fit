@@ -1,5 +1,8 @@
 defmodule ExtFit.Types.BaseType do
-  @moduledoc false
+  @moduledoc """
+  FIT base type (for example `:uint8`) with its numeric `:id`, byte `:size` and
+  `:invalid` marker value.
+  """
   defstruct name: nil, id: nil, size: nil, invalid: nil
 
   @type t() :: %__MODULE__{
@@ -22,7 +25,10 @@ defmodule ExtFit.Types.BaseType do
 end
 
 defmodule ExtFit.Types.FieldType do
-  @moduledoc false
+  @moduledoc """
+  A named profile type stored as a `:base_type`. `:values` maps raw numbers to
+  `ExtFit.Types.FieldTypeValue`.
+  """
   @derive {Inspect, except: ~w(values)a}
   defstruct name: nil, base_type: nil, values: %{}
 
@@ -35,17 +41,23 @@ defmodule ExtFit.Types.FieldType do
 end
 
 defmodule ExtFit.Types.FieldTypeValue do
-  @moduledoc false
+  @moduledoc """
+  One enum entry of an `ExtFit.Types.FieldType`: raw `:num` and its `:name`.
+  """
   defstruct num: nil, name: nil
 
   @type t() :: %__MODULE__{
-          name: atom(),
+          name: String.t() | boolean(),
           num: non_neg_integer()
         }
 end
 
 defmodule ExtFit.Types.Field do
-  @moduledoc false
+  @moduledoc """
+  A field of a profile message: `:name`, `:num`, `:type`, `:scale`, `:offset`,
+  `:units`, its `:components` and `:subfields`. `:array` is `false`, `true` or a
+  fixed element count.
+  """
   @derive {Inspect, optional: ~w(scale offset units components array subfields)a}
   defstruct name: nil,
             type: nil,
@@ -61,17 +73,20 @@ defmodule ExtFit.Types.Field do
           name: atom(),
           num: non_neg_integer(),
           type: ExtFit.Types.FieldType.t() | ExtFit.Types.BaseType.t(),
-          scale: nil | non_neg_integer(),
+          scale: nil | number(),
           offset: nil | integer(),
           units: nil | String.t(),
           components: list(ExtFit.Types.ComponentField.t()),
-          array: boolean(),
+          array: boolean() | pos_integer(),
           subfields: list(ExtFit.Types.Subfield.t())
         }
 end
 
 defmodule ExtFit.Types.Subfield do
-  @moduledoc false
+  @moduledoc """
+  Alternative interpretation of an `ExtFit.Types.Field`, selected when one of its
+  `:ref_fields` matches a value in the same message.
+  """
   @derive {Inspect, optional: ~w(scale offset units components ref_fields)a}
   defstruct name: nil,
             type: nil,
@@ -86,7 +101,7 @@ defmodule ExtFit.Types.Subfield do
           name: atom(),
           num: non_neg_integer(),
           # type: ExtFit.Profile.Types.t() | ExtFit.Types.BaseType.t(),
-          scale: nil | non_neg_integer(),
+          scale: nil | number(),
           offset: nil | integer(),
           units: nil | String.t(),
           components: list(ExtFit.Types.ComponentField.t()),
@@ -95,13 +110,18 @@ defmodule ExtFit.Types.Subfield do
 end
 
 defmodule ExtFit.Types.DevField do
-  @moduledoc false
+  @moduledoc """
+  A developer-defined field: `:name`, `:num`, `:units`, `:native_field_num`,
+  `:dev_data_index` and its `:type` (an `ExtFit.Types.BaseType`). `:name` is the
+  string from the file's `field_description` message. `:name`, `:num`, `:units` and
+  `:native_field_num` are `nil` when the file omits them; `:type` falls back to `:byte`.
+  """
   defstruct dev_data_index: nil, name: nil, type: nil, num: nil, units: nil, native_field_num: nil
 
   @type t() :: %__MODULE__{
-          name: atom(),
-          num: non_neg_integer(),
-          native_field_num: non_neg_integer(),
+          name: nil | String.t(),
+          num: nil | non_neg_integer(),
+          native_field_num: nil | non_neg_integer(),
           dev_data_index: non_neg_integer(),
           units: nil | String.t(),
           type: ExtFit.Types.BaseType.t()
@@ -109,7 +129,10 @@ defmodule ExtFit.Types.DevField do
 end
 
 defmodule ExtFit.Types.ReferenceField do
-  @moduledoc false
+  @moduledoc """
+  Condition of an `ExtFit.Types.Subfield`. Matching compares only `:num` and
+  `:raw_value` with the message's fields.
+  """
   defstruct name: nil, value: nil, raw_value: nil, num: nil
 
   @type t() :: %__MODULE__{
@@ -121,7 +144,11 @@ defmodule ExtFit.Types.ReferenceField do
 end
 
 defmodule ExtFit.Types.ComponentField do
-  @moduledoc false
+  @moduledoc """
+  A component of a packed `ExtFit.Types.Field`: `:bits` wide at `:bit_offset`,
+  decoded into the field `:name` / `:num`, optionally `:is_accumulated`.
+  Its `:scale`, `:offset` and `:units` override the target field's.
+  """
   @derive {Inspect, optional: ~w(scale offset units is_accumulated)a}
   defstruct name: nil,
             num: nil,
@@ -135,10 +162,10 @@ defmodule ExtFit.Types.ComponentField do
   @type t() :: %__MODULE__{
           name: atom(),
           num: non_neg_integer(),
-          scale: nil | non_neg_integer(),
+          scale: nil | number(),
           offset: nil | integer(),
           units: nil | String.t(),
-          is_accumulated: boolean(),
+          is_accumulated: nil | boolean(),
           bits: non_neg_integer(),
           bit_offset: non_neg_integer()
         }
@@ -156,31 +183,61 @@ defmodule ExtFit.Types.MessageType do
 end
 
 defmodule ExtFit.Types.FieldDefinition do
-  @moduledoc false
+  @moduledoc """
+  Layout of one field in an `ExtFit.Record.FitDefinition`: field number `:num`,
+  `:size` in bytes and the profile `:field` (`nil` if unknown). `:base_type` is
+  the file's, or `:byte` when `:size` is not a multiple of its size.
+  """
   defstruct field: nil, num: nil, base_type: nil, size: nil
 
   @type t() :: %__MODULE__{
           num: non_neg_integer(),
-          field: ExtFit.Types.Field.t(),
+          field: nil | ExtFit.Types.Field.t(),
+          base_type: ExtFit.Types.BaseType.t(),
           size: non_neg_integer()
         }
 end
 
 defmodule ExtFit.Types.DevFieldDefinition do
-  @moduledoc false
+  @moduledoc """
+  Layout of one developer field in an `ExtFit.Record.FitDefinition`: `:num`,
+  `:size`, `:dev_data_index`, `:base_type` and the matching `:field`.
+  """
   defstruct field: nil, dev_data_index: nil, num: nil, size: nil, base_type: nil
 
   @type t() :: %__MODULE__{
           num: non_neg_integer(),
           size: non_neg_integer(),
-          field: ExtFit.Types.Field.t(),
+          field: ExtFit.Types.DevField.t(),
           base_type: ExtFit.Types.BaseType.t(),
           dev_data_index: non_neg_integer()
         }
 end
 
 defmodule ExtFit.Types.FieldData do
-  @moduledoc false
+  @moduledoc """
+  A decoded field value. Fields:
+
+    * `:value` - `:raw_value` divided by scale, minus offset (not for developer
+      fields), then changed by the `:processors` (by default: `DateTime` for
+      `date_time`, `NaiveDateTime` for `local_date_time`, degrees for semicircles,
+      `DateTime` for `hr` event timestamps). `nil` for invalid or unknown fields.
+    * `:raw_value` - the stored value; `nil` if invalid or unknown (bytes are not
+      read). Arrays drop invalid elements, accumulated components hold the
+      accumulated value, strings are decoded (an empty string decodes to `[]`).
+      For the compressed-header timestamp it is the 5-bit time offset.
+    * `:field` - `ExtFit.Types.Field`, `ExtFit.Types.Subfield` (once resolved),
+      `ExtFit.Types.DevField`, or `nil` if unknown.
+    * `:field_def` - the `ExtFit.Types.FieldDefinition` or `ExtFit.Types.DevFieldDefinition`
+      read from the file; the source `ExtFit.Types.Field` for an expanded
+      component; `nil` for the compressed-header timestamp.
+    * `:parent_field` - the `ExtFit.Types.ComponentField` the value was extracted
+      from (the top-level one when nested), or the `ExtFit.Types.Field` when a
+      subfield matched; otherwise `nil`.
+    * `:units` - copied from the field; processors may overwrite it.
+    * `:value_label` - enum name (a string, or a boolean for `bool` fields), set by
+      `ExtFit.Processor.DefaultProcessor` when the field's type names the value.
+  """
   alias ExtFit.Field
 
   defstruct field_def: nil,
@@ -192,13 +249,17 @@ defmodule ExtFit.Types.FieldData do
             value_label: nil
 
   @type t() :: %__MODULE__{
-          field_def: nil | ExtFit.Types.FieldDefinition.t(),
-          field: nil | ExtFit.Types.Field.t(),
-          parent_field: nil | ExtFit.Types.Field.t() | ExtFit.Types.Subfield.t(),
+          field_def:
+            nil
+            | ExtFit.Types.FieldDefinition.t()
+            | ExtFit.Types.DevFieldDefinition.t()
+            | ExtFit.Types.Field.t(),
+          field: nil | ExtFit.Types.Field.t() | ExtFit.Types.Subfield.t() | ExtFit.Types.DevField.t(),
+          parent_field: nil | ExtFit.Types.Field.t() | ExtFit.Types.ComponentField.t(),
           value: any(),
-          raw_value: nil | non_neg_integer(),
+          raw_value: nil | number() | String.t() | list(number()),
           units: nil | String.t(),
-          value_label: nil | String.t()
+          value_label: nil | String.t() | boolean()
         }
 
   @doc """

@@ -1,5 +1,12 @@
 defmodule ExtFit.Record.FitDefinition do
-  @moduledoc false
+  @moduledoc """
+  A definition message describing the layout of the data messages that follow.
+  `:mesg_type` is the profile message (`nil` if unknown), `:global_mesg_num` its
+  number from the file (set even when `:mesg_type` is `nil`), `:field_defs` and
+  `:dev_field_defs` the field layouts, `:endian` the byte order and
+  `:is_developer_data` whether developer fields are defined. `:time_offset` is
+  always `nil`.
+  """
   @header ~w(is_developer_data local_mesg_num time_offset)a
   @payload ~w(mesg_type global_mesg_num endian field_defs dev_field_defs)a
 
@@ -9,12 +16,12 @@ defmodule ExtFit.Record.FitDefinition do
   @type t() :: %__MODULE__{
           mesg_type: nil | map(),
           global_mesg_num: nil | non_neg_integer(),
-          field_defs: list(ExtFit.Types.Field.t()),
-          dev_field_defs: list(ExtFit.Types.DevField.t()),
+          field_defs: list(ExtFit.Types.FieldDefinition.t()),
+          dev_field_defs: list(ExtFit.Types.DevFieldDefinition.t()),
           endian: :little | :big,
           is_developer_data: boolean(),
           local_mesg_num: non_neg_integer(),
-          time_offset: non_neg_integer(),
+          time_offset: nil | non_neg_integer(),
           __chunk__: ExtFit.Chunk.t()
         }
 end
