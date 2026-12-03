@@ -23,6 +23,9 @@
 
 ### Bug fixes
 
+- A developer field definition with no `field_description` (an undeclared developer data index or field number) no
+  longer raises: it decodes as an unknown field whose bytes are kept, and a `developer_data_id` or `field_description`
+  without a developer data index is skipped, as in the FIT SDK
 - Developer fields no longer take part in subfield resolution by field number
 - `ExtFit.Processor.DebugProcessor` logs each definition and data record at debug level; before, it logged nothing
 - `__chunk__` of a developer-data definition now includes its developer field count byte; before, it was one byte

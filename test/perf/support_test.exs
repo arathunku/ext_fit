@@ -118,13 +118,10 @@ defmodule ExtFit.Perf.SupportTest do
     end
 
     test "returns a plain term for a decode that raises" do
-      # A developer field definition that names a developer data index nothing declared.
-      body = <<0x60, 0, 0, 0::16, 0, 1, 0, 1, 0>>
-      binary = <<12, 16, 0::16, byte_size(body)::little-32, ".FIT">> <> body
-
-      assert {:raised, BadMapError, message} = Support.decode(binary, [])
+      # Input that is not a binary: `ExtFit.Decode.decode/2` has no clause for it.
+      assert {:raised, FunctionClauseError, message} = Support.decode(:not_a_binary, [])
       assert is_binary(message)
-      assert Support.decode(binary, []) === Support.decode(binary, [])
+      assert Support.decode(:not_a_binary, []) === Support.decode(:not_a_binary, [])
     end
   end
 

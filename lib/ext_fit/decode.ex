@@ -77,9 +77,6 @@ defmodule ExtFit.Decode do
   byte when its header cannot be read) and runs to the end of the input, so
   `ExtFit.Encode.encode!(records) <> rest` rebuilds the input.
 
-  Other corruption can still raise: a developer field definition that references an undeclared
-  developer data index does.
-
   ## Examples
 
       iex> alias ExtFit.Record.{FitHeader, FitDefinition, FitData}
@@ -430,21 +427,7 @@ defmodule ExtFit.Decode do
         |> Enum.reduce({[], rest, state}, fn _, {fields, rest, state} ->
           <<num, size, dev_data_index, rest::binary>> = rest
 
-          field =
-            state.dev_field_defs
-            |> Map.get(dev_data_index)
-            |> Map.fetch!(:fields)
-            |> Map.fetch!(num)
-
-          dev_field_def = %Types.DevFieldDefinition{
-            size: size,
-            num: num,
-            dev_data_index: dev_data_index,
-            base_type: field.type,
-            field: field
-          }
-
-          {[dev_field_def | fields], rest, state}
+          {[dev_field_def(state, num, size, dev_data_index) | fields], rest, state}
         end)
       else
         {[], rest, state}
@@ -471,6 +454,23 @@ defmodule ExtFit.Decode do
       |> Map.put(:chunk, next_chunk)
 
     {:ok, def_mesg, rest, state}
+  end
+
+  # A developer field no field_description declared (its developer data index or its field number is
+  # unknown) is an unknown field whose bytes are skipped, as in the FIT SDK (Python decoder.py
+  # __lookup_developer_data_field returns None and the decoder reads past `size` bytes). The field is
+  # looked up when the definition is read, so a field_description that arrives after the definition
+  # does not apply to it (the SDK looks it up per data message).
+  defp dev_field_def(state, num, size, dev_data_index) do
+    field = get_in(state.dev_field_defs, [Access.key(dev_data_index, %{}), :fields, num])
+
+    %Types.DevFieldDefinition{
+      size: size,
+      num: num,
+      dev_data_index: dev_data_index,
+      base_type: if(field, do: field.type, else: Types.base_type_byte()),
+      field: field
+    }
   end
 
   defp read_data_mesg(data, header, def_mesg, state) do
@@ -973,7 +973,7 @@ defmodule ExtFit.Decode do
           |> get_data_mesg_field(:developer_data_index)
           |> case do
             %{value: value} -> value
-            _ -> raise("Missing dev data index")
+            _ -> nil
           end
 
         application_id =
@@ -1027,7 +1027,6 @@ defmodule ExtFit.Decode do
   defp get_components(%Types.DevField{}), do: []
 
   defp upsert_dev_field(state, dev_data_index, params), do: upsert_dev_field(state, dev_data_index, params, false)
-  defp upsert_dev_field(_state, nil, _params, _overwrite), do: raise("Missing dev data index")
 
   defp upsert_dev_field(state, dev_data_index, params, overwrite) do
     existing_data = if(!overwrite, do: Map.get(state.dev_field_defs, dev_data_index)) || %{fields: %{}}

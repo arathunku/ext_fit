@@ -182,7 +182,74 @@ defmodule ExtFit.DecodeErrorContractTest do
     end
   end
 
+  describe "developer fields without a field description are skipped like the FIT SDK does" do
+    # developer_data_id (207) and field_description (206) declaring field 1 of developer data index 0
+    # as a uint8, then a record (20) definition with heart_rate and two developer fields.
+    @developer_data_id <<0x41, 0, 0, 207::little-16, 1, 3, 1, 2>>
+    @field_description <<0x42, 0, 0, 206::little-16, 3, 0, 1, 2, 1, 1, 2, 2, 1, 2>>
+    @declared_ids @developer_data_id <> <<0x01, 0>> <> @field_description <> <<0x02, 0, 1, 2>>
+
+    test "a developer index nothing declared decodes as unknown fields that keep their bytes" do
+      body =
+        <<0x60, 0, 0, 20::little-16, 1, 3, 1, 2, 2, 9, 2, 5, 1, 1, 5>> <>
+          <<0x00, 60, 0xAA, 0xBB, 7>> <> <<0x00, 61, 0xCC, 0xDD, 8>>
+
+      assert {:ok, records} = Decode.decode(with_crc(body))
+      assert [%{fields: [heart_rate, first_unknown, second_unknown]}, %{fields: [_, third, fourth]}] = data(records)
+
+      assert heart_rate.raw_value == 60
+      assert {first_unknown.field, first_unknown.raw_value, first_unknown.bytes} == {nil, nil, <<0xAA, 0xBB>>}
+      assert {second_unknown.field, second_unknown.raw_value, second_unknown.bytes} == {nil, nil, <<7>>}
+      assert {third.bytes, fourth.bytes} == {<<0xCC, 0xDD>>, <<8>>}
+      assert ExtFit.Field.name(first_unknown) == "unknown_9"
+      assert first_unknown.field_def.base_type.name == :byte
+      assert Encode.encode(records) == {:ok, with_crc(body)}
+    end
+
+    test "a declared developer index with an unknown field number keeps the following field aligned" do
+      body =
+        @declared_ids <>
+          <<0x60, 0, 0, 20::little-16, 1, 3, 1, 2, 2, 9, 2, 0, 1, 1, 0>> <> <<0x00, 60, 0xAA, 0xBB, 7>>
+
+      assert {:ok, records} = Decode.decode(with_crc(body))
+      assert [%{fields: [_, unknown, declared]}] = Enum.filter(data(records), &(&1.local_mesg_num == 0))
+
+      assert {unknown.field, unknown.raw_value, unknown.bytes} == {nil, nil, <<0xAA, 0xBB>>}
+      assert unknown.field_def.base_type.name == :byte
+      assert {declared.raw_value, declared.bytes} == {7, <<7>>}
+      assert Encode.encode(records) == {:ok, with_crc(body)}
+    end
+
+    # developer_data_id with only developer_id, field_description with only field_definition_number,
+    # and a developer_data_index of 0xFF (invalid).
+    for {label, definition, data_body} <- [
+          {"a developer_data_id without developer_data_index", <<0x40, 0, 0, 207::little-16, 1, 0, 1, 2>>,
+           <<0x00, 1>>},
+          {"a field_description without developer_data_index", <<0x40, 0, 0, 206::little-16, 1, 1, 1, 2>>,
+           <<0x00, 1>>},
+          {"a developer_data_id with an invalid developer_data_index", <<0x40, 0, 0, 207::little-16, 1, 3, 1, 2>>,
+           <<0x00, 0xFF>>},
+          {"a field_description with an invalid developer_data_index", <<0x40, 0, 0, 206::little-16, 1, 0, 1, 2>>,
+           <<0x00, 0xFF>>}
+        ] do
+      test "#{label} is skipped" do
+        body = unquote(definition) <> unquote(data_body)
+
+        assert {:ok, records} = Decode.decode(with_crc(body))
+        assert length(data(records)) == 1
+        assert Encode.encode(records) == {:ok, with_crc(body)}
+      end
+    end
+  end
+
   defp framed(body), do: <<12, 16, 0::16, byte_size(body)::little-32, ".FIT">> <> body
+
+  defp with_crc(body) do
+    input = framed(body)
+    input <> <<ExtFit.CRC.crc(input)::little-16>>
+  end
+
+  defp data(records), do: Enum.filter(records, &match?(%ExtFit.Record.FitData{}, &1))
 
   defp assert_contract(input, records, rest) do
     encoded = Encode.encode!(records) <> rest

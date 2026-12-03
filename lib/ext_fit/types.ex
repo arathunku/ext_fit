@@ -207,14 +207,15 @@ end
 defmodule ExtFit.Types.DevFieldDefinition do
   @moduledoc """
   Layout of one developer field in an `ExtFit.Record.FitDefinition`: `:num`,
-  `:size`, `:dev_data_index`, `:base_type` and the matching `:field`.
+  `:size`, `:dev_data_index`, `:base_type` and the matching `:field`. `:field` is `nil` when no
+  `field_description` declared the field (its bytes are kept, `:base_type` is then `:byte`).
   """
   defstruct field: nil, dev_data_index: nil, num: nil, size: nil, base_type: nil
 
   @type t() :: %__MODULE__{
           num: non_neg_integer(),
           size: non_neg_integer(),
-          field: ExtFit.Types.DevField.t(),
+          field: nil | ExtFit.Types.DevField.t(),
           base_type: ExtFit.Types.BaseType.t(),
           dev_data_index: non_neg_integer()
         }
