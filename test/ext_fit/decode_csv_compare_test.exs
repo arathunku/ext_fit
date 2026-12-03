@@ -34,14 +34,7 @@ defmodule ExtFit.DecodeCsvCompareTest do
 
   # Known ext_fit bugs: the field is left out of the comparison of the file's data messages until
   # the bug is fixed. Each entry is removed by the commit fixing its bug.
-  @known_bugs [
-    # Bug 1: hr.event_timestamp, the 12-bit event_timestamp accumulator is never seeded and the
-    # absolute time is anchored to the last timestamp of any message.
-    %{file: "garmin-fr935-cr.fit", message: "hr", field: "event_timestamp", bug: 1},
-    %{file: "event_timestamp.fit", message: "hr", field: "event_timestamp", bug: 1},
-    # Bug 1: record.distance from compressed_speed_distance, the accumulator is never seeded.
-    %{file: "compressed-speed-distance.fit", message: "record", field: "distance", bug: 1}
-  ]
+  @known_bugs []
 
   @compared_files
   |> Enum.filter(&(!@test_focus_file || &1 == @test_focus_file))
@@ -105,12 +98,22 @@ defmodule ExtFit.DecodeCsvCompareTest do
   end
 
   test "an unused known bug is reported and a used one is not" do
-    filename = "compressed-speed-distance.fit"
-    used = %{file: filename, message: "record", field: "distance", bug: 1}
+    filename = "event_timestamp.fit"
+    used = %{file: filename, message: "hr", field: "filtered_bpm", bug: 1}
     stale = %{file: filename, message: "record", field: "heart_rate", bug: 99}
     other_file = %{file: "Activity.fit", message: "record", field: "heart_rate", bug: 99}
 
-    assert unused_known_bugs([used, stale, other_file], filename, decoded_pairs(filename)) == [stale]
+    # The hr filtered_bpm of the CSV differs from the decoded one in every hr row.
+    pairs = for {record, row} <- decoded_pairs(filename), do: {record, with_filtered_bpm(row, "0")}
+
+    assert unused_known_bugs([used, stale, other_file], filename, pairs) == [stale]
+  end
+
+  defp with_filtered_bpm(row, bpm) do
+    case Enum.find_index(row, &(&1 == "filtered_bpm")) do
+      nil -> row
+      index -> List.replace_at(row, index + 1, bpm)
+    end
   end
 
   defp compare_row(filename, line, record, row) do
@@ -143,7 +146,100 @@ defmodule ExtFit.DecodeCsvCompareTest do
   end
 
   # First row is headers
-  defp csv_rows(filename), do: filename |> get_fit2csv_data() |> Enum.drop(1)
+  defp csv_rows(filename) do
+    filename
+    |> get_fit2csv_data()
+    |> Enum.drop(1)
+    |> Enum.map(&undo_carried_accumulator(filename, &1))
+    |> anchor_hr_event_timestamps()
+  end
+
+  # FitCSVTool quirk Q7: the CSV holds the hr event_timestamp as seconds since device power on, ext_fit
+  # anchors it to the timestamp of an hr message like the FIT SDK (JS utils-hr-mesg.js:104-138): an hr
+  # message with a timestamp is the anchor (timestamp + fractional_timestamp at its event_timestamp), the
+  # following ones are anchor + (event_timestamp - anchor event_timestamp). The CSV values are anchored
+  # the same way here. DefaultProcessor turns the event_timestamp of an hr message with event_timestamp_12
+  # into a DateTime and leaves the others as seconds since the FIT epoch.
+  @fit_utc_reference_s 631_065_600
+
+  defp anchor_hr_event_timestamps(rows) do
+    {rows, _offset} = Enum.map_reduce(rows, nil, &anchor_hr_row/2)
+
+    rows
+  end
+
+  # offset: the anchor's time (unix seconds) minus its event_timestamp, nil until the first anchor.
+  defp anchor_hr_row(["Data", local, "hr" | fields], offset) do
+    values = for [name, value | _] <- Enum.chunk_every(fields, 3), into: %{}, do: {name, value}
+    offset = hr_anchor_offset(values) || offset
+    date_time? = Map.has_key?(values, "event_timestamp_12")
+
+    {["Data", local, "hr" | anchor_event_timestamp(fields, offset, date_time?)], offset}
+  end
+
+  defp anchor_hr_row(row, offset), do: {row, offset}
+
+  # An anchor without an event_timestamp anchors at 0, as the decoder does.
+  defp hr_anchor_offset(%{"timestamp" => timestamp} = values) do
+    {:ok, date_time, 0} = DateTime.from_iso8601(timestamp)
+    {fraction, ""} = values |> Map.get("fractional_timestamp", "0") |> Float.parse()
+    {anchor_event_timestamp, ""} = values |> Map.get("event_timestamp", "0") |> Float.parse()
+
+    DateTime.to_unix(date_time) + fraction - anchor_event_timestamp
+  end
+
+  defp hr_anchor_offset(_values), do: nil
+
+  defp anchor_event_timestamp(fields, offset, date_time?) do
+    fields
+    |> Enum.chunk_every(3)
+    |> Enum.flat_map(fn
+      ["event_timestamp", value, units] when offset != nil ->
+        anchored = value |> String.split("|") |> Enum.map_join("|", &anchored_value(&1, offset, date_time?))
+        ["event_timestamp", anchored, units]
+
+      chunk ->
+        chunk
+    end)
+  end
+
+  defp anchored_value("", _offset, _date_time?), do: ""
+
+  defp anchored_value(value, offset, date_time?) do
+    {event_timestamp, ""} = Float.parse(value)
+    unix = event_timestamp + offset
+
+    if date_time? do
+      unix |> trunc() |> DateTime.from_unix!() |> DateTime.to_iso8601()
+    else
+      to_string(unix - @fit_utc_reference_s)
+    end
+  end
+
+  # FitCSVTool quirk Q8: FitCSVTool decodes the file twice on one Decode instance, the integrity check
+  # (CSVTool.java:296 checkFileIntegrity) and then the conversion (CSVTool.java:339 read). The
+  # accumulators are created with the instance (Decode.java:164) and nextFile (Decode.java:211-224)
+  # doesn't reset them, so the conversion continues from the integrity pass. compressed-speed-distance.fit
+  # reads no distance directly to seed the accumulator: the first pass ends at raw 163979 (1/16 m,
+  # 40 * 4096 + 139), the conversion's first 12-bit value 0 is below 139 and wraps to 41 * 4096 = 167936,
+  # so each CSV record.distance is ext_fit's + 167936 / 16 = 10496.0 m.
+  @carried_distance_m 41 * 4096 / 16
+
+  defp undo_carried_accumulator("compressed-speed-distance.fit", ["Data", local, "record" | fields]) do
+    ["Data", local, "record" | undo_carried_distance(fields)]
+  end
+
+  defp undo_carried_accumulator(_filename, row), do: row
+
+  # The CSV row's fields come as name, value, units triplets.
+  defp undo_carried_distance(["distance", value, units | rest]) do
+    {distance, ""} = Float.parse(value)
+    ["distance", to_string(distance - @carried_distance_m), units | undo_carried_distance(rest)]
+  end
+
+  defp undo_carried_distance([name, value, units | rest]), do: [name, value, units | undo_carried_distance(rest)]
+  # What is left after the last triplet: nothing, or the padding of a short row.
+  defp undo_carried_distance(rest), do: rest
 
   defp decoded_pairs(filename), do: Enum.zip(decode_records(filename), csv_rows(filename))
 

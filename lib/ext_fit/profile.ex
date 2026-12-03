@@ -174,9 +174,17 @@ defmodule ExtFit.Profile do
 
     messages_num_mapping = Map.new(messages, fn {_, msg} -> {msg.num, msg.name} end)
 
+    accumulated_fields =
+      for {_, msg} <- messages,
+          {_, field} <- msg.fields,
+          %{is_accumulated: true, num: field_num} <- field.components,
+          into: MapSet.new(),
+          do: {msg.num, field_num}
+
     Enum.each(unquote(@accumulating_messages_attrs), &Module.delete_attribute(mod, &1))
     Module.put_attribute(mod, :messages, messages)
     Module.put_attribute(mod, :messages_num_mapping, messages_num_mapping)
+    Module.put_attribute(mod, :accumulated_fields, accumulated_fields)
 
     quote do
       @doc """
@@ -197,6 +205,12 @@ defmodule ExtFit.Profile do
       def by_num(num) when is_number(num) do
         Map.get(@messages, Map.get(@messages_num_mapping, num)) || {:error, {:message_not_found, num}}
       end
+
+      @doc """
+      Whether a component of message `mesg_num` accumulates into its field `field_num`.
+      """
+      @spec accumulated_field?(non_neg_integer(), non_neg_integer()) :: boolean()
+      def accumulated_field?(mesg_num, field_num), do: MapSet.member?(@accumulated_fields, {mesg_num, field_num})
 
       @timestamp_field %ExtFit.Types.Field{
         name: :timestamp,

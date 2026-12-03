@@ -47,6 +47,22 @@
   a header size below 12 or equal to 13, a type frame other than `.FIT` in a later sub-file, an architecture
   other than 0 and 1, a definition cut inside its field definitions and a data message cut inside its fields
 - A body cut before its CRC returns an error instead of raising
+- An accumulated component (`record` `distance` from `compressed_speed_distance`, `hr` `event_timestamp` from
+  `event_timestamp_12`) continues from the value of its field last read directly, as in the FIT SDK; before, it
+  accumulated from 0 (a `distance` of 100.5 m followed by a 12-bit 62.5 m decoded as 62.5 m, now 830.5 m).
+  Unlike the SDK, an invalid value or array element (the SDK seeds it as 0) and a field with a float base type
+  don't seed.
+- `hr` `event_timestamp` times are anchored to the `timestamp` (plus `fractional_timestamp`) of the last `hr`
+  message that has one, as in the FIT SDK. Before, an `event_timestamp` expanded from `event_timestamp_12` was
+  added to the `timestamp` of the last message of any kind, so it was off by 0 to 3 seconds (the `hr` times of
+  `event_timestamp.fit` and `garmin-fr935-cr.fit`), and a directly read `event_timestamp` stayed the seconds
+  since device power on (3484594.5 instead of 866295115.5 seconds since the FIT epoch).
+  A message with a compressed timestamp header anchors too. Unlike the SDK, an `hr` message before the first
+  anchor keeps its `event_timestamp` (offset 0, the SDK raises), an anchor without a valid direct
+  `event_timestamp` anchors at 0, an anchor with several `event_timestamp` elements anchors on the first (the
+  SDK raises), and the roll-over of an `event_timestamp` below the anchor's is not handled. An `hr`
+  `event_timestamp` in a message without `event_timestamp_12` stays a number (seconds since the FIT epoch),
+  one with it becomes a `DateTime` through the default processor (unchanged).
 
 ### Backwards incompatible changes
 

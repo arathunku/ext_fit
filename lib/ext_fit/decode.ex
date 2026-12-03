@@ -124,11 +124,11 @@ defmodule ExtFit.Decode do
       fit_start: data,
       chunk: chunk,
       local_num_mapping: %{},
+      accumulated_targets: %{},
       dev_field_defs: %{},
       accumulators: %{},
-      last_timestamp: 0,
       compressed_last_timestamp: 0,
-      last_hr_start_timestamp: 0
+      hr_anchor_offset: 0
     }
 
     {:ok, [], data, init_state}
@@ -375,6 +375,7 @@ defmodule ExtFit.Decode do
       end
 
     global_mesg_num = :binary.decode_unsigned(global_mesg_num, endian)
+
     # unknown types are expected and will be displayed as unknown in the end
     mesg_type =
       case Profile.Messages.by_num(global_mesg_num) do
@@ -466,6 +467,7 @@ defmodule ExtFit.Decode do
     state =
       state
       |> put_in([:local_num_mapping, header.local_mesg_num], def_mesg)
+      |> put_in([:accumulated_targets, header.local_mesg_num], accumulated_targets(def_mesg))
       |> Map.put(:chunk, next_chunk)
 
     {:ok, def_mesg, rest, state}
@@ -498,39 +500,36 @@ defmodule ExtFit.Decode do
       end
 
     all_field_defs = def_mesg.field_defs ++ def_mesg.dev_field_defs
+    {accumulated_targets, seed_first?} = Map.fetch!(state.accumulated_targets, header.local_mesg_num)
 
     {fields, rest, state} =
-      Enum.reduce(all_field_defs, {[], data, state}, fn field_def, {fields, rest, state} ->
-        size = field_def.size
-        <<bin::binary-size(^size), rest::binary>> = rest
-        raw_value = read_field(bin, def_mesg.endian, field_def)
+      if seed_first? do
+        # A component accumulates into a field of this message: components expand once the whole message
+        # is read, after every field read has seeded its accumulator (JS decoder.js:347-349 seeds while
+        # reading, expanding after; Java Decode.java:941-975).
+        {read_fields, rest, state} =
+          Enum.reduce(all_field_defs, {[], data, state}, fn field_def, {read_fields, rest, state} ->
+            {field_data, rest} = read_field_data(field_def, rest, def_mesg)
+            state = seed_accumulator(field_data, read_fields, def_mesg, accumulated_targets, state)
 
-        fields = [
-          %FieldData{
-            field_def: field_def,
-            field: field_def.field,
-            raw_value: invalid_to_nil(raw_value),
-            bytes: bin
-          }
-          | fields
-        ]
+            {[field_data | read_fields], rest, state}
+          end)
 
-        cmp_bin =
-          cond do
-            raw_value == :invalid -> <<>>
-            def_mesg.endian == :big -> swap_element_bytes(bin, field_def.base_type.size)
-            true -> bin
-          end
+        {fields, state} =
+          read_fields
+          |> Enum.reverse()
+          |> Enum.reduce({[], state}, &expand_field_data(&1, def_mesg, &2))
 
-        {fields_with_components, state} =
-          if state.opts.expand_components do
-            unroll_components_into_fields(field_def.field, cmp_bin, def_mesg, state, fields)
-          else
-            {fields, state}
-          end
+        {fields, rest, state}
+      else
+        Enum.reduce(all_field_defs, {[], data, state}, fn field_def, {fields, rest, state} ->
+          {field_data, rest} = read_field_data(field_def, rest, def_mesg)
+          state = seed_accumulator(field_data, [], def_mesg, accumulated_targets, state)
+          {fields, state} = expand_field_data(field_data, def_mesg, {fields, state})
 
-        {fields_with_components, rest, state}
-      end)
+          {fields, rest, state}
+        end)
+      end
 
     {fields, rest, state} =
       fields
@@ -541,6 +540,7 @@ defmodule ExtFit.Decode do
         {[field_data | fields_data], rest, state}
       end)
 
+    {fields, state} = anchor_hr_event_timestamps(base_fields, fields, def_mesg, state)
     all_fields = base_fields ++ Enum.reverse(fields)
     {chunk, next_chunk} = Chunk.mark(state.chunk, 1 + (byte_size(data) - byte_size(rest)))
 
@@ -554,6 +554,153 @@ defmodule ExtFit.Decode do
        def_mesg: def_mesg,
        __chunk__: chunk
      }, rest, %{state | chunk: next_chunk}}
+  end
+
+  # An hr event_timestamp is seconds since device power on. Like the FIT SDK (JS utils-hr-mesg.js:104-138,
+  # Python hr_mesg_utils.py expand_heart_rates), an hr message with a timestamp anchors it: the timestamp
+  # plus fractional_timestamp is the time of the message's event_timestamp, and every later event_timestamp
+  # is that time plus its distance from the anchor's, until the next anchor. The SDK expands the hr
+  # messages after the whole file is read, here a message is anchored as it is decoded, which gives the
+  # same times because an anchor always comes before the messages it anchors.
+  #
+  # Differences from the SDK: without a direct event_timestamp in the anchor message the anchor is at 0,
+  # an anchor with more than one event_timestamp element anchors on the first (the SDK raises "anchor HR
+  # mesg must have 1 event_timestamp", utils-hr-mesg.js:110-115), and before any anchor the offset is 0
+  # (the SDK raises). The SDK's roll-over of an event_timestamp below the anchor's is not mirrored.
+  defp anchor_hr_event_timestamps(base_fields, fields, def_mesg, state) do
+    if Record.name(def_mesg) == :hr do
+      offset = hr_anchor_offset(base_fields ++ fields) || state.hr_anchor_offset
+
+      {Enum.map(fields, &shift_event_timestamp(&1, offset)), %{state | hr_anchor_offset: offset}}
+    else
+      {fields, state}
+    end
+  end
+
+  # The anchor's time minus its event_timestamp, nil when the message has no timestamp.
+  defp hr_anchor_offset(fields) do
+    case Enum.find(fields, &(Field.name(&1) == :timestamp and is_number(&1.value))) do
+      nil ->
+        nil
+
+      %FieldData{value: timestamp} ->
+        fraction =
+          Enum.find_value(fields, 0, &((Field.name(&1) == :fractional_timestamp and is_number(&1.value)) && &1.value))
+
+        timestamp + fraction - anchor_event_timestamp(fields)
+    end
+  end
+
+  # The event_timestamp read directly (an array's first element), not one expanded from event_timestamp_12.
+  defp anchor_event_timestamp(fields) do
+    case Enum.find(fields, &match?(%{field_def: %{field: %{name: :event_timestamp}}}, &1)) do
+      %FieldData{value: [first | _]} when is_number(first) -> first
+      _ -> 0
+    end
+  end
+
+  defp shift_event_timestamp(%FieldData{value: value} = field_data, offset) do
+    if Field.name(field_data) == :event_timestamp do
+      %{field_data | value: shift_values(value, offset)}
+    else
+      field_data
+    end
+  end
+
+  defp shift_values(values, offset) when is_list(values), do: Enum.map(values, &shift_values(&1, offset))
+  defp shift_values(value, offset) when is_number(value), do: value + offset
+  defp shift_values(value, _offset), do: value
+
+  defp read_field_data(field_def, rest, def_mesg) do
+    size = field_def.size
+    <<bin::binary-size(^size), rest::binary>> = rest
+    raw_value = read_field(bin, def_mesg.endian, field_def)
+
+    field_data = %FieldData{
+      field_def: field_def,
+      field: field_def.field,
+      raw_value: invalid_to_nil(raw_value),
+      bytes: bin
+    }
+
+    {field_data, rest}
+  end
+
+  defp expand_field_data(%FieldData{field_def: field_def, bytes: bin} = field_data, def_mesg, {fields, state}) do
+    fields = [field_data | fields]
+
+    cmp_bin =
+      cond do
+        field_data.raw_value == nil -> <<>>
+        def_mesg.endian == :big -> swap_element_bytes(bin, field_def.base_type.size)
+        true -> bin
+      end
+
+    if state.opts.expand_components do
+      unroll_components_into_fields(field_def.field, cmp_bin, def_mesg, state, fields)
+    else
+      {fields, state}
+    end
+  end
+
+  # A field a component accumulates into seeds that accumulator with its own value when read directly,
+  # keyed by message and field number (JS decoder.js:347-349, 714-731; Java Decode.java:942-955).
+  # Arrays seed each element in turn, so the last one wins. The SDK seeds an invalid value or element as
+  # 0 (JS: null / scale); we skip invalid (nil) ones, so the last valid element wins and an invalid
+  # field doesn't seed. Only integers seed: Java seeds a field declared with a float base type as its
+  # long value (Decode.java:944), we leave the accumulator as it is.
+  #
+  # For each component accumulating into this field from a valid field read earlier in the message, the
+  # value is converted to the component's units (JS decoder.js:724-727: value / scale - offset, plus the
+  # component's offset, times its scale) and truncated (Java Decode.java:944-953, the source of the
+  # truncation; JS doesn't truncate). An invalid containing field isn't added to the message in Java
+  # (Decode.java:957 and FieldBase.java:1245); JS adds it. Without one, the raw value seeds.
+  defp seed_accumulator(
+         %FieldData{field: %Types.Field{num: num} = field, raw_value: raw_value},
+         read_fields,
+         def_mesg,
+         accumulated_targets,
+         state
+       ) do
+    # Perf guard: the membership check keeps a field no component accumulates into off the seed
+    # computation. Seeding such a key would be harmless.
+    with true <- num in accumulated_targets,
+         seed when seed != nil <- seed_value(raw_value) do
+      seed =
+        for %FieldData{field: read_field, raw_value: read_value} <- read_fields,
+            read_value != nil,
+            %{num: ^num, is_accumulated: true} = cmp <- get_components(read_field),
+            reduce: seed do
+          seed -> trunc((seed / (field.scale || 1) - (field.offset || 0) + (cmp.offset || 0)) * (cmp.scale || 1))
+        end
+
+      mesg_accumulators = Map.get(state.accumulators, def_mesg.global_mesg_num, %{})
+      accumulators = Map.put(state.accumulators, def_mesg.global_mesg_num, Map.put(mesg_accumulators, num, seed))
+
+      %{state | accumulators: accumulators}
+    else
+      _ -> state
+    end
+  end
+
+  defp seed_accumulator(_field_data, _read_fields, _def_mesg, _accumulated_targets, state), do: state
+
+  defp seed_value(raw_value) when is_integer(raw_value), do: raw_value
+  defp seed_value(raw_value) when is_list(raw_value), do: raw_value |> Enum.filter(&is_integer/1) |> List.last()
+  defp seed_value(_raw_value), do: nil
+
+  # Computed once per definition: the numbers of its fields that a component accumulates into, and
+  # whether one of its own fields holds such a component (so seeding must precede expansion).
+  defp accumulated_targets(%FitDefinition{global_mesg_num: mesg_num, field_defs: field_defs}) do
+    targets =
+      for %{field: %Types.Field{num: num}} <- field_defs, Profile.Messages.accumulated_field?(mesg_num, num), do: num
+
+    seed_first? =
+      Enum.any?(field_defs, fn %{field: field} ->
+        Enum.any?(get_components(field), &(&1.is_accumulated == true and &1.num in targets))
+      end)
+
+    {targets, seed_first?}
   end
 
   # Component bits are read from little-endian elements, so a big-endian field swaps the bytes inside
@@ -610,7 +757,7 @@ defmodule ExtFit.Decode do
 
   defp resolve_field_data(
          %FieldData{field: field, raw_value: raw_value, value: value} = fd,
-         %FitDefinition{endian: endian} = def_mesg,
+         %FitDefinition{endian: endian},
          state,
          fields
        ) do
@@ -629,28 +776,11 @@ defmodule ExtFit.Decode do
             nil
         end
 
-      record_name = Record.name(def_mesg)
-      field_name = Field.name(field)
-
-      {value, state} =
-        cond do
-          fd.field_def && fd.field_def.num == Profile.Messages.field_num(:timestamp) && raw_value ->
-            {value,
-             state
-             |> put_in([:last_timestamp], value)
-             |> put_in([:compressed_last_timestamp], raw_value)}
-
-          record_name == :hr && field_name == :event_timestamp_12 ->
-            {value, put_in(state, [:last_hr_start_timestamp], state.last_timestamp)}
-
-          record_name == :hr && field_name == :event_timestamp && is_list(value) ->
-            {Enum.map(value, &(&1 && &1 + state.last_hr_start_timestamp)), state}
-
-          record_name == :hr && field_name == :event_timestamp && is_number(value) ->
-            {value + state.last_hr_start_timestamp, state}
-
-          true ->
-            {value, state}
+      state =
+        if fd.field_def && fd.field_def.num == Profile.Messages.field_num(:timestamp) && raw_value do
+          put_in(state, [:compressed_last_timestamp], raw_value)
+        else
+          state
         end
 
       field_data = %{

@@ -267,15 +267,158 @@ defmodule ExtFit.DecodeTest do
 
     assert field_data_values ==
              [
+               {:event_timestamp, ~U[2017-06-13 14:44:06Z]},
+               {:event_timestamp, ~U[2017-06-13 14:44:07Z]},
                {:event_timestamp, ~U[2017-06-13 14:44:07Z]},
                {:event_timestamp, ~U[2017-06-13 14:44:08Z]},
                {:event_timestamp, ~U[2017-06-13 14:44:08Z]},
                {:event_timestamp, ~U[2017-06-13 14:44:09Z]},
                {:event_timestamp, ~U[2017-06-13 14:44:09Z]},
-               {:event_timestamp, ~U[2017-06-13 14:44:10Z]},
-               {:event_timestamp, ~U[2017-06-13 14:44:10Z]},
-               {:event_timestamp, ~U[2017-06-13 14:44:11Z]}
+               {:event_timestamp, ~U[2017-06-13 14:44:10Z]}
              ]
+  end
+
+  describe "hr event_timestamp anchoring" do
+    # hr (132) definition, local message 0: timestamp (num 253, uint32),
+    # fractional_timestamp (num 0, uint16), event_timestamp (num 9, uint32)
+    @hr_anchor_def <<0x40, 0, 0, 132::16-little, 3, 253, 4, 0x86, 0, 2, 0x84, 9, 4, 0x86>>
+    # local message 1: event_timestamp only
+    @hr_plain_def <<0x41, 0, 0, 132::16-little, 1, 9, 4, 0x86>>
+    # local message 2: timestamp only
+    @hr_timestamp_def <<0x42, 0, 0, 132::16-little, 1, 253, 4, 0x86>>
+    # record (20) definition, local message 3: timestamp only
+    @record_timestamp_def <<0x43, 0, 0, 20::16-little, 1, 253, 4, 0x86>>
+
+    test "an hr message anchors the event_timestamps after it, a new anchor replaces it" do
+      records =
+        decode_body([
+          @hr_anchor_def,
+          @hr_plain_def,
+          # anchor: timestamp 1000 s + 0.5 s at event_timestamp 10.5 s (1024 ticks per second)
+          <<0x00, 1000::32-little, 16_384::16-little, 10_752::32-little>>,
+          # 2.5 s after the anchor
+          <<0x01, 13_312::32-little>>,
+          # a new anchor: timestamp 2000 s at event_timestamp 20 s
+          <<0x00, 2000::32-little, 0::16-little, 20_480::32-little>>,
+          # 1.25 s after the second anchor
+          <<0x01, 21_760::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [1000.5, 1003.0, 2000.0, 2001.25]
+    end
+
+    test "an invalid fractional_timestamp anchors at the timestamp" do
+      records =
+        decode_body([
+          @hr_anchor_def,
+          @hr_plain_def,
+          # anchor: timestamp 1000 s, invalid fractional_timestamp, event_timestamp 10 s
+          <<0x00, 1000::32-little, 0xFFFF::16-little, 10_240::32-little>>,
+          # 3 s after the anchor
+          <<0x01, 13_312::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [1000.0, 1003.0]
+    end
+
+    test "a fractional_timestamp array anchors at the timestamp" do
+      records =
+        decode_body([
+          # hr definition, local message 0: fractional_timestamp is two uint16 elements
+          <<0x40, 0, 0, 132::16-little, 3, 253, 4, 0x86, 0, 4, 0x84, 9, 4, 0x86>>,
+          @hr_plain_def,
+          # anchor: timestamp 1000 s, fractional_timestamp [0.5, 0.5], event_timestamp 10 s
+          <<0x00, 1000::32-little, 16_384::16-little, 16_384::16-little, 10_240::32-little>>,
+          # 3 s after the anchor
+          <<0x01, 13_312::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [1000.0, 1003.0]
+    end
+
+    test "an anchor whose first event_timestamp element is invalid anchors at 0" do
+      records =
+        decode_body([
+          # hr definition, local message 0: timestamp and event_timestamp as two uint32 elements
+          <<0x40, 0, 0, 132::16-little, 2, 253, 4, 0x86, 9, 8, 0x86>>,
+          @hr_plain_def,
+          # anchor: timestamp 1000 s, event_timestamp [invalid, 10 s]
+          <<0x00, 1000::32-little, 0xFFFFFFFF::32-little, 10_240::32-little>>,
+          # 3 s
+          <<0x01, 3072::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [nil, 1010.0, 1003.0]
+    end
+
+    test "a compressed timestamp header anchors the hr message" do
+      records =
+        decode_body([
+          # hr definition, local message 0: event_timestamp only
+          <<0x40, 0, 0, 132::16-little, 1, 9, 4, 0x86>>,
+          # compressed timestamp header, local message 0, time offset 10 (timestamp 10 s),
+          # at event_timestamp 5.5 s (1024 ticks per second)
+          <<0x8A, 5632::32-little>>,
+          # 8 s, 2.5 s after the anchor's event_timestamp
+          <<0x00, 8192::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [10.0, 12.5]
+    end
+
+    test "a non-hr message neither anchors nor moves the anchor of hr messages" do
+      records =
+        decode_body([
+          @hr_anchor_def,
+          @hr_plain_def,
+          @record_timestamp_def,
+          # a record with timestamp 5000 before any hr anchor
+          <<0x03, 5000::32-little>>,
+          # 2 s, offset 0 before the first anchor
+          <<0x01, 2048::32-little>>,
+          # anchor: timestamp 1000 s at event_timestamp 10 s
+          <<0x00, 1000::32-little, 0::16-little, 10_240::32-little>>,
+          # a record with timestamp 9000 after the anchor
+          <<0x03, 9000::32-little>>,
+          # 13 s, 3 s after the anchor
+          <<0x01, 13_312::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [2.0, 1000.0, 1003.0]
+    end
+
+    test "an hr message with an invalid timestamp continues from the previous anchor" do
+      records =
+        decode_body([
+          @hr_anchor_def,
+          # anchor: timestamp 1000 s at event_timestamp 10 s
+          <<0x00, 1000::32-little, 0::16-little, 10_240::32-little>>,
+          # invalid timestamp, event_timestamp 12 s
+          <<0x00, 0xFFFFFFFF::32-little, 0::16-little, 12_288::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [1000.0, 1002.0]
+    end
+
+    test "an hr message before any anchor keeps its event_timestamp" do
+      records = decode_body([@hr_plain_def, <<0x01, 2048::32-little>>])
+
+      assert hr_event_timestamps(records) == [2.0]
+    end
+
+    test "an anchor without a direct event_timestamp anchors at 0" do
+      records =
+        decode_body([
+          @hr_plain_def,
+          @hr_timestamp_def,
+          # anchor: timestamp 1000 s, no event_timestamp
+          <<0x02, 1000::32-little>>,
+          # 2 s
+          <<0x01, 2048::32-little>>
+        ])
+
+      assert hr_event_timestamps(records) == [1002.0]
+    end
   end
 
   test "ensure decoding continues on mismatched field size" do
@@ -338,8 +481,8 @@ defmodule ExtFit.DecodeTest do
         # hr (132) definition, local message 0: timestamp (num 253, uint32),
         # event_timestamp_12 (num 10, 12 bytes), event_timestamp (num 9, 2 x uint32)
         <<0x40, 0, 0, 132::16-little, 3, 253, 4, 0x86, 10, 12, 0x0D, 9, 8, 0x86>>,
-        # hr data: timestamp = 1000 (the hr start offset), event_timestamp_12 without
-        # valid components, event_timestamp = [2048, invalid]
+        # hr data: timestamp = 1000 (the anchor), event_timestamp_12 without
+        # valid components, event_timestamp = [2048, invalid] (2 s, the anchor's event_timestamp)
         <<0x00, 1000::32-little>>,
         :binary.copy(<<0xFF>>, 12),
         <<2048::32-little, 0xFFFFFFFF::32-little>>
@@ -353,7 +496,7 @@ defmodule ExtFit.DecodeTest do
 
     # event_timestamp_12 present sends the record through DefaultProcessor's hr branch.
     assert [%{raw_value: nil}] = Record.fields_by_name(hr, :event_timestamp_12)
-    assert [%{value: [1002.0, nil]}] = Record.fields_by_name(hr, :event_timestamp)
+    assert [%{value: [1000.0, nil]}] = Record.fields_by_name(hr, :event_timestamp)
   end
 
   describe "a big-endian component source decodes like little-endian" do
@@ -404,6 +547,106 @@ defmodule ExtFit.DecodeTest do
 
       assert be |> Keyword.take([:time, :quality, :gap]) |> Enum.take(6) ==
                [time: 200, quality: 0, gap: 0, time: 1000, quality: 1, gap: 0]
+    end
+  end
+
+  test "hr event_timestamp_12 continues from the event_timestamp read before it - garmin-fr935-cr.fit" do
+    [hr | _] =
+      "garmin-fr935-cr.fit"
+      |> read_file()
+      |> Decode.decode!()
+      |> Record.records_by_message(:hr)
+      |> Enum.filter(&(Record.fields_by_name(&1, :event_timestamp_12) != []))
+
+    # CSV line 12793, after the hr message of line 12792 with event_timestamp 2224909.884765625 s
+    assert Enum.map(Record.fields_by_name(hr, :event_timestamp), fn field -> field.raw_value / 1024 end) == [
+             2_224_910.171875,
+             2_224_911.158203125,
+             2_224_912.220703125,
+             2_224_913.0419921875,
+             2_224_913.7802734375,
+             2_224_914.5126953125,
+             2_224_915.34765625,
+             2_224_915.7939453125
+           ]
+  end
+
+  describe "an accumulated component continues from the field's own value" do
+    # record distance (num 5, uint32, 1/100 m) and compressed_speed_distance (num 8, byte[3]) with
+    # a 12-bit distance component accumulated in 1/16 m. The distance read seeds the accumulator,
+    # converted to 1/16 m and truncated when a valid field read before it in the message holds that
+    # component, raw otherwise (Java Decode.java:941-954).
+    @distance {5, 4, 0x86}
+    @compressed_speed_distance {8, 3, 0x0D}
+
+    test "a distance in an earlier message seeds it raw" do
+      # 10050 = 2 * 4096 + 1858, the component's 1000 < 1858 wraps: 3 * 4096 + 1000 = 13288
+      records =
+        decode_messages(:little, 20, [
+          {[@distance], uint(10_050, 32, :little)},
+          {[@compressed_speed_distance], pack_bits([355, 1000], 12)}
+        ])
+
+      assert distances(records) == [[100.5], [830.5]]
+    end
+
+    test "a distance after the compressed field seeds it converted before the component expands" do
+      # trunc(100066 / 100 * 16) = trunc(16010.56) = 16010 = 3 * 4096 + 3722
+      [record] =
+        decode_message(:little, 20, [@compressed_speed_distance, @distance], [
+          pack_bits([355, 3722], 12),
+          uint(100_066, 32, :little)
+        ])
+
+      assert distances(record) == [1000.625, 1000.66]
+    end
+
+    test "a float32 distance doesn't seed it" do
+      records =
+        decode_messages(:little, 20, [
+          {[{5, 4, 0x88}], <<10_050.0::float-32-little>>},
+          {[@compressed_speed_distance], pack_bits([355, 1000], 12)}
+        ])
+
+      assert distances(records) == [[100.5], [62.5]]
+    end
+
+    test "a distance before the compressed field seeds it raw" do
+      # 100066 = 24 * 4096 + 1762, the component's 3722 >= 1762: 24 * 4096 + 3722 = 102026
+      [record] =
+        decode_message(:little, 20, [@distance, @compressed_speed_distance], [
+          uint(100_066, 32, :little),
+          pack_bits([355, 3722], 12)
+        ])
+
+      assert distances(record) == [1000.66, 6376.625]
+    end
+
+    test "a distance after an all-invalid compressed field seeds it raw" do
+      records =
+        decode_messages(:little, 20, [
+          {[@compressed_speed_distance, @distance], [:binary.copy(<<0xFF>>, 3), uint(100_066, 32, :little)]},
+          {[@compressed_speed_distance], pack_bits([355, 3722], 12)}
+        ])
+
+      assert distances(records) == [[nil, 1000.66], [6376.625]]
+    end
+
+    test "an event_timestamp array seeds it with its last valid element" do
+      # 2048 seeds, the first 12-bit 1024 < 2048 wraps: 4096 + 1024 = 5120
+      records =
+        decode_messages(:little, 132, [
+          {[{253, 4, 0x86}, {9, 12, 0x86}],
+           [uint(1000, 32, :little), uint(1024, 32, :little), uint(2048, 32, :little), <<0xFFFFFFFF::32>>]},
+          {[{253, 4, 0x86}, {10, 12, 0x0D}],
+           [uint(1000, 32, :little), pack_bits([1024, 2048, 3072, 0, 1024, 2048, 3072, 0], 12)]}
+        ])
+
+      assert [[1024, 2048, nil] | _] =
+               records |> Enum.at(0) |> Record.fields_by_name(:event_timestamp) |> Enum.map(& &1.raw_value)
+
+      assert [5120 | _] =
+               records |> Enum.at(1) |> Record.fields_by_name(:event_timestamp) |> Enum.map(& &1.raw_value)
     end
   end
 
@@ -748,20 +991,44 @@ defmodule ExtFit.DecodeTest do
 
   # Decodes one definition and one data message of `global_mesg_num` in `endian` architecture and
   # returns the data records. `field_defs` are `{num, size, base_type}`, `data` the encoded values.
-  defp decode_message(endian, global_mesg_num, field_defs, data) do
+  defp decode_message(endian, global_mesg_num, field_defs, data),
+    do: decode_messages(endian, global_mesg_num, [{field_defs, data}])
+
+  # Decodes data messages of `global_mesg_num` in `endian` architecture, each `{field_defs, data}`
+  # after its own definition of local message 0, and returns the data records.
+  defp decode_messages(endian, global_mesg_num, messages) do
     {arch, mesg_num} =
       case endian do
         :little -> {0, <<global_mesg_num::16-little>>}
         :big -> {1, <<global_mesg_num::16-big>>}
       end
 
-    defs = for {num, size, base_type} <- field_defs, into: <<>>, do: <<num, size, base_type>>
-    body = IO.iodata_to_binary([<<0x40, 0, arch>>, mesg_num, length(field_defs), defs, 0x00, data])
+    body =
+      for {field_defs, data} <- messages do
+        defs = for {num, size, base_type} <- field_defs, into: <<>>, do: <<num, size, base_type>>
+        [<<0x40, 0, arch>>, mesg_num, length(field_defs), defs, 0x00, data]
+      end
+
+    body
+    |> decode_body()
+    |> Enum.filter(&match?(%FitData{}, &1))
+  end
+
+  # Decodes the concatenated `messages` (definitions and data) as a FIT file body.
+  defp decode_body(messages) do
+    body = IO.iodata_to_binary(messages)
     header = <<14, 16, 100::16-little, byte_size(body)::32-little, ".FIT", 0, 0>>
 
     {:ok, records} = Decode.decode(header <> body <> <<0, 0>>)
 
-    Enum.filter(records, &match?(%FitData{}, &1))
+    records
+  end
+
+  defp hr_event_timestamps(records) do
+    records
+    |> Record.records_by_message(:hr)
+    |> Enum.flat_map(&Record.fields_by_name(&1, :event_timestamp))
+    |> Enum.flat_map(&List.wrap(&1.value))
   end
 
   defp uint(value, bits, :little), do: <<value::size(bits)-little>>
@@ -772,4 +1039,7 @@ defmodule ExtFit.DecodeTest do
     stream = values |> Enum.with_index() |> Enum.reduce(0, fn {v, i}, acc -> acc + Bitwise.bsl(v, bits * i) end)
     <<stream::size(length(values) * bits)-little>>
   end
+
+  defp distances(records) when is_list(records), do: Enum.map(records, &distances/1)
+  defp distances(record), do: record |> Record.fields_by_name(:distance) |> Enum.map(& &1.value)
 end
