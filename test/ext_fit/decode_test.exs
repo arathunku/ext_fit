@@ -309,6 +309,30 @@ defmodule ExtFit.DecodeTest do
     assert last_chunk == %Chunk{index: 16_477, offset: 409_415, size: 2}
   end
 
+  test "chunks cover developer-data definitions and point at each record's header byte" do
+    file = read_file("20170518-191602-1740899583.fit")
+    records = Decode.decode!(file)
+    chunks = Enum.map(records, & &1.__chunk__)
+
+    for %{__chunk__: %Chunk{offset: offset}} = record <- records,
+        is_struct(record, FitDefinition) or is_struct(record, FitData) do
+      assert record_header_matches?(record, :binary.at(file, offset)), "header mismatch at offset #{offset}"
+    end
+
+    for [chunk, next] <- Enum.chunk_every(chunks, 2, 1, :discard) do
+      assert chunk.offset + chunk.size == next.offset
+    end
+
+    last_chunk = List.last(chunks)
+    assert last_chunk.offset + last_chunk.size == byte_size(file)
+
+    assert %Chunk{offset: 2130, size: 46} =
+             Enum.find_value(records, fn
+               %FitDefinition{is_developer_data: true, __chunk__: chunk} -> chunk
+               _ -> nil
+             end)
+  end
+
   describe "options" do
     test "skips component expansion" do
       filename = "event_timestamp.fit"
@@ -344,6 +368,19 @@ defmodule ExtFit.DecodeTest do
     File.close(file)
 
     data
+  end
+
+  defp record_header_matches?(%FitDefinition{} = definition, byte) do
+    dev_flag = if definition.is_developer_data, do: 1, else: 0
+    <<0::1, 1::1, dev_flag::1, 0::1, definition.local_mesg_num::4>> == <<byte>>
+  end
+
+  defp record_header_matches?(%FitData{local_mesg_num: local_mesg_num}, byte) do
+    case <<byte>> do
+      <<0::1, 0::1, _::1, 0::1, ^local_mesg_num::4>> -> true
+      <<1::1, ^local_mesg_num::2, _::5>> -> true
+      _ -> false
+    end
   end
 
   defp field_data_values(records) when is_list(records) do

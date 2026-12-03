@@ -15,6 +15,8 @@
 
 - Developer fields no longer take part in subfield resolution by field number
 - `ExtFit.Processor.DebugProcessor` logs each definition and data record at debug level; before, it logged nothing
+- `__chunk__` of a developer-data definition now includes its developer field count byte; before, it was one byte
+  short and every later record's `__chunk__.offset` pointed one byte early per developer-data definition before it
 
 ### Backwards incompatible changes
 

@@ -270,7 +270,7 @@ defmodule ExtFit.Decode do
   # specific FIT message, and then designate the byte alignment and field contents of the
   # upcoming data message.
   defp read_def_mesg(
-         <<0::integer, architecture, global_mesg_num::binary-size(2), fields_count, rest::binary>>,
+         <<0::integer, architecture, global_mesg_num::binary-size(2), fields_count, rest::binary>> = data,
          header,
          state
        ) do
@@ -355,7 +355,7 @@ defmodule ExtFit.Decode do
         {[], rest, state}
       end
 
-    {chunk, next_chunk} = Chunk.mark(state.chunk, 6 + 3 * (length(field_defs) + length(dev_field_defs)))
+    {chunk, next_chunk} = Chunk.mark(state.chunk, 1 + (byte_size(data) - byte_size(rest)))
 
     def_mesg = %FitDefinition{
       is_developer_data: header.is_developer_data,
