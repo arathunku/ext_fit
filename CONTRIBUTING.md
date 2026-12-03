@@ -88,7 +88,7 @@ output identical and to measure the speedup. Run them from the repository root w
 
 1. Before the change, snapshot the output of `ExtFit.Decode.decode/2` for every fixture and a few option
    sets (default, `expand_components: false`, `processors: []`), and the timings. `decode/1` and
-   `decode!/2` build their options separately and aren't snapshotted:
+   `decode!/2` call `decode/2`, so these sets cover them:
 
    ```sh
    mix run test/perf/golden.exs -- record            # writes tmp/golden/*.etf, or pass a DIR

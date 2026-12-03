@@ -74,6 +74,19 @@ defmodule ExtFit.DecodeErrorContractTest do
   end
 
   describe "framing errors keep the input from the failing frame in rest" do
+    test "empty input" do
+      assert {:error, "Not enough bytes for a FIT header", [], <<>>} = Decode.decode(<<>>)
+    end
+
+    test "a file CRC cut to one byte keeps that byte in rest" do
+      input = framed(@one_field_definition) <> <<0xAB>>
+
+      assert {:error, "Mismatch to read fit CRC", [%FitHeader{}, %FitDefinition{}] = records, <<0xAB>>} =
+               Decode.decode(input)
+
+      assert_contract(input, records, <<0xAB>>)
+    end
+
     test "fewer than 12 bytes for a header" do
       input = <<12, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0>>
 

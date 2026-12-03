@@ -44,12 +44,6 @@ defmodule ExtFit.Decode do
     end
   end
 
-  @doc "See `decode/2` for details"
-  @spec decode(binary()) :: {:ok, [Record.t()]} | {:error, String.t(), [Record.t()], binary()}
-  def decode(data) when is_binary(data) do
-    decode(data, build_options(@default_opts), [])
-  end
-
   @doc """
   Decodes FIT binary data.
 
@@ -96,27 +90,37 @@ defmodule ExtFit.Decode do
 
   """
   @spec decode(binary(), keyword()) :: {:ok, [Record.t()]} | {:error, String.t(), [Record.t()], binary()}
-  def decode(data, opts) when is_binary(data) and is_list(opts) do
-    decode(data, build_options(@default_opts, opts), [])
+  def decode(data, opts \\ []) when is_binary(data) and is_list(opts) do
+    data
+    |> new_cursor(build_options(@default_opts, opts))
+    |> collect([])
   end
 
-  defp decode(data, opts, collected_records) do
-    case decode_fit(data, opts, collected_records == []) do
-      {:error, error, records, rest} ->
-        {:error, error, collected_records ++ records, rest}
-
-      {:ok, records, rest, state} ->
-        decode(rest, Map.put(opts, :chunk, state.chunk), collected_records ++ records)
-
-      {:ok, records, _state} ->
-        {:ok, collected_records ++ records}
+  defp collect(cursor, records) do
+    case step(cursor) do
+      {:record, record, cursor} -> collect(cursor, [record | records])
+      :done -> {:ok, Enum.reverse(records)}
+      {:error, reason, rest} -> {:error, reason, Enum.reverse(records), rest}
     end
   end
 
-  defp decode_fit(data, opts, first_sub_file?) do
+  # The decoder is a cursor over the input: each `step/1` reads one record and returns it with the
+  # next cursor. A cursor is the phase of the current file, the bytes the phase reads from, and the
+  # file's state:
+  #
+  #     {:header, data, state}  -> {:body, body, tail, state} -> {:crc, tail, state}
+  #           ^                                                        |
+  #           +---- {:next_file, rest, state} <------------------------+
+  #
+  # `body` is the not yet read part of the file's body, `tail` the bytes after it. An error carries
+  # the bytes the failing read started at, up to the end of the input.
+  defp new_cursor(data, opts) do
     {chunk, opts} = Map.pop(opts, :chunk, %Chunk{})
+    {:header, data, new_file_state(data, opts, chunk, true)}
+  end
 
-    init_state = %{
+  defp new_file_state(data, opts, chunk, first_sub_file?) do
+    %{
       opts: opts,
       first_sub_file?: first_sub_file?,
       fit_start: data,
@@ -130,19 +134,42 @@ defmodule ExtFit.Decode do
       hr_anchor_offset: 0,
       previous_fields: %{}
     }
+  end
 
-    {:ok, [], data, init_state}
-    |> try_frame(fn {[], rest, state} -> read_fit_header(rest, state) end)
-    |> try_frame(fn {[header], rest, state} -> read_data_records(rest, header, state) end)
-    |> try_frame(fn {_, rest, state} -> read_fit_crc(rest, state) end)
-    |> case do
-      {:ok, records, <<>>, state} -> {:ok, Enum.reverse(records), state}
-      {:ok, records, rest, state} -> {:ok, Enum.reverse(records), rest, state}
-      {:error, error, records, rest} -> {:error, error, Enum.reverse(records), rest}
+  defp step({:header, data, state}) do
+    case read_fit_header(data, state) do
+      {:ok, %FitHeader{body_size: body_size} = header, rest, state} ->
+        {body, tail} = split_body(rest, body_size)
+        {:record, header, {:body, body, tail, state}}
+
+      {:error, reason, rest} ->
+        {:error, reason, rest}
     end
   end
 
-  defp build_options(default_opts, opts \\ []) do
+  defp step({:body, <<>>, tail, state}), do: step({:crc, tail, state})
+
+  defp step({:body, body, tail, state}) do
+    case read_record(body, state) do
+      {:ok, record, body, state} -> {:record, record, {:body, body, tail, state}}
+      {:error, reason, body_rest} -> {:error, reason, body_rest <> tail}
+    end
+  end
+
+  defp step({:crc, data, state}) do
+    case read_fit_crc(data, state) do
+      {:ok, crc, rest, state} -> {:record, crc, {:next_file, rest, state}}
+      {:error, reason, rest} -> {:error, reason, rest}
+    end
+  end
+
+  defp step({:next_file, <<>>, _state}), do: :done
+
+  defp step({:next_file, data, state}) do
+    step({:header, data, new_file_state(data, state.opts, state.chunk, false)})
+  end
+
+  defp build_options(default_opts, opts) do
     # TODO: validate options
     # TODO: add more options(skip chunks metadata, etc.), see README.md
     Map.merge(default_opts, Map.new(opts))
@@ -152,15 +179,15 @@ defmodule ExtFit.Decode do
   # > Computing the CRC is optional when using a 14 byte file header
   # The header errors return the whole sub-file as `rest`: no header record was read.
   defp read_fit_header(data, state) when byte_size(data) < 12 do
-    {:error, "Not enough bytes for a FIT header", [], state.fit_start}
+    {:error, "Not enough bytes for a FIT header", state.fit_start}
   end
 
   defp read_fit_header(<<header_size, _::binary>>, state) when header_size < 12 or header_size == 13 do
-    {:error, "Invalid header size: #{header_size}", [], state.fit_start}
+    {:error, "Invalid header size: #{header_size}", state.fit_start}
   end
 
   defp read_fit_header(<<header_size, _::binary>> = data, state) when byte_size(data) < header_size do
-    {:error, "Not enough bytes for header size #{header_size}", [], state.fit_start}
+    {:error, "Not enough bytes for header size #{header_size}", state.fit_start}
   end
 
   # The first sub-file stays lenient about its type frame.
@@ -169,7 +196,7 @@ defmodule ExtFit.Decode do
          %{first_sub_file?: false} = state
        )
        when type_frame != ".FIT" do
-    {:error, "Invalid type frame: #{inspect(type_frame)}", [], state.fit_start}
+    {:error, "Invalid type frame: #{inspect(type_frame)}", state.fit_start}
   end
 
   defp read_fit_header(
@@ -209,7 +236,7 @@ defmodule ExtFit.Decode do
           header
       end
 
-    {:ok, [header], rest, %{state | chunk: next_chunk}}
+    {:ok, header, rest, %{state | chunk: next_chunk}}
   end
 
   defp read_fit_crc(<<crc::integer-little-size(2)-unit(8), rest::binary>>, state) do
@@ -221,35 +248,20 @@ defmodule ExtFit.Decode do
         CRC.crc(binary_part(state.fit_start, 0, covered)) == crc
       end
 
-    {:ok, [%FitCrc{crc: if(crc != 0, do: crc), matched: matched, __chunk__: chunk}], rest,
-     %{state | chunk: next_chunk}}
+    {:ok, %FitCrc{crc: if(crc != 0, do: crc), matched: matched, __chunk__: chunk}, rest, %{state | chunk: next_chunk}}
   end
 
-  defp read_fit_crc(rest, _), do: {:error, "Mismatch to read fit CRC", [], rest}
+  defp read_fit_crc(rest, _), do: {:error, "Mismatch to read fit CRC", rest}
 
-  defp read_data_records(data, %FitHeader{body_size: body_size}, state) do
-    # handle gracefully truncated files
-    {body, rest} =
-      if byte_size(data) < body_size do
-        {data, <<>>}
-      else
-        <<body::binary-size(^body_size), rest::binary>> = data
-        {body, rest}
-      end
+  # handle gracefully truncated files
+  defp split_body(data, body_size) when byte_size(data) < body_size, do: {data, <<>>}
 
-    body
-    |> read_data_records([], state)
-    |> case do
-      {:ok, v, state} -> {:ok, v, rest, state}
-      {:error, err_msg, records, body_rest} -> {:error, err_msg, records, body_rest <> rest}
-    end
+  defp split_body(data, body_size) do
+    <<body::binary-size(^body_size), tail::binary>> = data
+    {body, tail}
   end
 
-  defp read_data_records(<<>>, records, state) do
-    {:ok, records, state}
-  end
-
-  defp read_data_records(<<header::binary-size(1), rest::binary>> = data, records, state) do
+  defp read_record(<<header::binary-size(1), rest::binary>> = data, state) do
     case_result =
       case header do
         # definition message
@@ -263,7 +275,7 @@ defmodule ExtFit.Decode do
 
           case read_def_mesg(rest, record_header, state) do
             {:ok, _def_mesg, _rest, _state} = result -> result
-            {:error, reason} -> {:error, reason, records, data}
+            {:error, reason} -> {:error, reason, data}
           end
 
         # data message
@@ -275,7 +287,7 @@ defmodule ExtFit.Decode do
             time_offset: nil
           }
 
-          read_data_record(data, record_header, records, state)
+          read_data_record(data, record_header, state)
 
         # compressed header
         <<1::1, local_mesg_num::2, time_offset::unit(1)-size(5)-integer>> ->
@@ -286,7 +298,7 @@ defmodule ExtFit.Decode do
             time_offset: time_offset
           }
 
-          read_data_record(data, record_header, records, state)
+          read_data_record(data, record_header, state)
       end
 
     case case_result do
@@ -295,7 +307,7 @@ defmodule ExtFit.Decode do
         state = maybe_store_dev_field(record, state)
         {record, state} = share_repeated_fields(record, state)
 
-        read_data_records(rest, [record | records], state)
+        {:ok, record, rest, state}
 
       err ->
         err
@@ -303,7 +315,7 @@ defmodule ExtFit.Decode do
   end
 
   # `data` starts at the record header byte, errors return it as the rest.
-  defp read_data_record(<<_header, rest::binary>> = data, header, records, state) do
+  defp read_data_record(<<_header, rest::binary>> = data, header, state) do
     case Map.fetch(state.local_num_mapping, header.local_mesg_num) do
       {:ok, def_mesg} ->
         {all_field_defs, fields_size} = Map.fetch!(state.all_field_defs, header.local_mesg_num)
@@ -311,11 +323,11 @@ defmodule ExtFit.Decode do
         if byte_size(rest) >= fields_size do
           read_data_mesg(rest, header, def_mesg, all_field_defs, state)
         else
-          {:error, "Truncated data message, local mesg num: #{header.local_mesg_num}", records, data}
+          {:error, "Truncated data message, local mesg num: #{header.local_mesg_num}", data}
         end
 
       :error ->
-        {:error, "Missing mesg num: #{header.local_mesg_num}", records, data}
+        {:error, "Missing mesg num: #{header.local_mesg_num}", data}
     end
   end
 
@@ -990,20 +1002,6 @@ defmodule ExtFit.Decode do
     else
       resolve_in_ref_fields(reffields, subfield, field, values, endian)
     end
-  end
-
-  defp try_frame({:ok, result, rest, state}, f) do
-    case f.({result, rest, state}) do
-      {:ok, new_result, rest, state} ->
-        {:ok, new_result ++ result, rest, state}
-
-      {:error, error, new_result, rest} ->
-        {:error, error, new_result ++ result, rest}
-    end
-  end
-
-  defp try_frame({:error, _error, _result, _rest} = err, _f) do
-    err
   end
 
   defp consume_string_until_null_or_end(<<>>), do: []
