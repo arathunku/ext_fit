@@ -29,6 +29,9 @@
 - A component that has components of its own expands them from its own value, as in the FIT SDK: `record`
   `enhanced_speed` from `compressed_speed_distance` equals `speed`; before, it was read from the
   `compressed_speed_distance` bytes (`speed` 3.55 gave `enhanced_speed` 167.39)
+- Components of a big-endian field decode like the same little-endian field, as in the FIT SDK: bytes are swapped
+  inside each element only; before, the whole field was reversed and its high zero bytes dropped, so a big-endian
+  `raw_bbi` `data` listed its components in reverse with `nil` quality and gap
 
 ### Backwards incompatible changes
 

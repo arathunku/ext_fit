@@ -353,6 +353,57 @@ defmodule ExtFit.DecodeTest do
     assert [%{value: [1002.0, nil]}] = Record.fields_by_name(hr, :event_timestamp)
   end
 
+  describe "a big-endian component source decodes like little-endian" do
+    test "record compressed_speed_distance (byte[3])" do
+      [le, be] =
+        for endian <- [:little, :big] do
+          [record] = decode_message(endian, 20, [{8, 3, 0x0D}], pack_bits([355, 291], 12))
+          field_data_values(record)
+        end
+
+      assert le == be
+      assert {:speed, 3.55} in be
+      assert {:distance, 18.1875} in be
+    end
+
+    test "hr event_timestamp_12 (byte[12])" do
+      # 12-bit accumulated timestamps in 1/1024 s rolling over: 1..8 s after the hr start
+      raws = [1024, 2048, 3072, 0, 1024, 2048, 3072, 0]
+
+      [le, be] =
+        for endian <- [:little, :big] do
+          [hr] =
+            decode_message(endian, 132, [{253, 4, 0x86}, {10, 12, 0x0D}], [
+              uint(1000, 32, endian),
+              pack_bits(raws, 12)
+            ])
+
+          field_data_values(hr)
+        end
+
+      assert le == be
+
+      assert Keyword.get_values(be, :event_timestamp) ==
+               for(s <- 1..8, do: DateTime.shift(~U[1989-12-31 00:16:40.000000Z], second: s))
+    end
+
+    test "raw_bbi data (uint16[2])" do
+      # time 200 with a zero high byte, then time 1000 with quality (bit 14) set
+      [le, be] =
+        for endian <- [:little, :big] do
+          [raw_bbi] =
+            decode_message(endian, 372, [{1, 4, 0x84}], [uint(200, 16, endian), uint(16_384 + 1000, 16, endian)])
+
+          field_data_values(raw_bbi)
+        end
+
+      assert le == be
+
+      assert be |> Keyword.take([:time, :quality, :gap]) |> Enum.take(6) ==
+               [time: 200, quality: 0, gap: 0, time: 1000, quality: 1, gap: 0]
+    end
+  end
+
   test "subfields keep the profile order - WorkoutRepeatGreaterThanStep.fit" do
     records = "WorkoutRepeatGreaterThanStep.fit" |> read_file() |> Decode.decode!()
 
@@ -614,4 +665,31 @@ defmodule ExtFit.DecodeTest do
     do: Enum.map(defs ++ dev_field_defs, &{Field.name(&1), to_string(div(&1.size, &1.base_type.size))})
 
   defp field_data_values(%{crc: crc}), do: %{crc: crc}
+
+  # Decodes one definition and one data message of `global_mesg_num` in `endian` architecture and
+  # returns the data records. `field_defs` are `{num, size, base_type}`, `data` the encoded values.
+  defp decode_message(endian, global_mesg_num, field_defs, data) do
+    {arch, mesg_num} =
+      case endian do
+        :little -> {0, <<global_mesg_num::16-little>>}
+        :big -> {1, <<global_mesg_num::16-big>>}
+      end
+
+    defs = for {num, size, base_type} <- field_defs, into: <<>>, do: <<num, size, base_type>>
+    body = IO.iodata_to_binary([<<0x40, 0, arch>>, mesg_num, length(field_defs), defs, 0x00, data])
+    header = <<14, 16, 100::16-little, byte_size(body)::32-little, ".FIT", 0, 0>>
+
+    {:ok, records} = Decode.decode(header <> body <> <<0, 0>>)
+
+    Enum.filter(records, &match?(%FitData{}, &1))
+  end
+
+  defp uint(value, bits, :little), do: <<value::size(bits)-little>>
+  defp uint(value, bits, :big), do: <<value::size(bits)-big>>
+
+  # Packs `values` of `bits` bits each into the little-endian bit stream FIT components are read from.
+  defp pack_bits(values, bits) do
+    stream = values |> Enum.with_index() |> Enum.reduce(0, fn {v, i}, acc -> acc + Bitwise.bsl(v, bits * i) end)
+    <<stream::size(length(values) * bits)-little>>
+  end
 end

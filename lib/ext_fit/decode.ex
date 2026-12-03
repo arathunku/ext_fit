@@ -426,7 +426,7 @@ defmodule ExtFit.Decode do
         cmp_bin =
           cond do
             raw_value == :invalid -> <<>>
-            def_mesg.endian == :big -> bin |> :binary.decode_unsigned(:big) |> :binary.encode_unsigned(:little)
+            def_mesg.endian == :big -> swap_element_bytes(bin, field_def.base_type.size)
             true -> bin
           end
 
@@ -460,6 +460,14 @@ defmodule ExtFit.Decode do
        def_mesg: def_mesg,
        __chunk__: chunk
      }, rest, %{state | chunk: next_chunk}}
+  end
+
+  # Component bits are read from little-endian elements, so a big-endian field swaps the bytes inside
+  # each element and keeps the element order and length (Java Decode.java FlipFieldDataByteOrder).
+  defp swap_element_bytes(bin, 1), do: bin
+
+  defp swap_element_bytes(bin, size) do
+    for <<element::unit(8)-size(^size)-big <- bin>>, into: <<>>, do: <<element::unit(8)-size(size)-little>>
   end
 
   defp unroll_components_into_fields(field, bin, def_mesg, state, fields, parent_cmp \\ nil) do
