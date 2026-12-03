@@ -16,6 +16,10 @@
 - `ExtFit.Encode.encode/2` option `field_bytes: :prefer | :ignore` writes a field from its kept `bytes` (default) or
   always from its `raw_value`, for records whose values were edited
 - `ExtFit.Decode.decode/2` option `verify_crc` (default `true`) verifies the header and file CRCs
+- `ExtFit.Decode.stream/2` decodes lazily into a stream of the records `decode/2` returns. It raises
+  `ExtFit.DecodeError` where `decode/2` returns an error. While `verify_crc` is `true`, it also raises before
+  the first record of a file whose header or file CRC does not match or is missing (`verify_crc: false` skips
+  that check)
 - Decoded records keep the raw bytes an encoder needs to rebuild the file: `bytes` of `FieldData`,
   `base_type_byte` of `FieldDefinition` (the type as written, also when the decoder corrects a misaligned one),
   `extra` of `FitHeader` (header bytes past 14), `time_offset` of `FitData` (compressed timestamp headers) and

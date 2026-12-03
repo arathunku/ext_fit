@@ -3,7 +3,7 @@ defmodule ExtFit.Decode do
   Decodes FIT file into a list of records. If binary data has multiple FIT files
   stiched together it will process them all.
 
-  See `decode/2` for details.
+  See `decode/2` for details, and `stream/2` to decode lazily.
   """
 
   import Bitwise
@@ -96,6 +96,93 @@ defmodule ExtFit.Decode do
     |> collect([])
   end
 
+  @doc """
+  Decodes FIT binary data lazily, as a stream of the records `decode/2` returns.
+
+  Takes the same options as `decode/2`. Records are decoded as the stream is consumed, so a consumer
+  can filter, stop early or reduce without building the list of all records:
+
+      "my-file.fit"
+      |> File.read!()
+      |> ExtFit.Decode.stream()
+      |> Stream.filter(&match?(%ExtFit.Record.FitData{def_mesg: %{mesg_type: %ExtFit.Profile.Messages.Record{}}}, &1))
+      |> Enum.take(10)
+
+  A stream of a valid file yields the same records as `decode/2`. Where `decode/2` returns
+  `{:error, reason, records, rest}` for a file whose CRCs match (or with `verify_crc: false`), the stream
+  yields `records`, then raises `ExtFit.DecodeError` with the same `reason` and `rest`. A consumer that
+  stops before that point never sees the error.
+
+  ## CRC
+
+  Unlike `decode/2`, which sets `:matched` on the CRC records, a stream refuses a file whose CRC does
+  not match. While `verify_crc` is `true` (the default), the header and the file CRC of each file are
+  checked before any of that file's records are yielded, and a mismatch raises `ExtFit.DecodeError`
+  (reason `"Header CRC mismatch"` or `"File CRC mismatch"`) with the file's bytes as `rest`. A header
+  CRC stored as 0 was not computed and is not checked, and the header CRC is checked first. A file
+  whose CRC is cut off raises `"Mismatch to read fit CRC"` the same way, so with the default options a
+  truncated file raises that reason before its first record, not the framing error `decode/2` returns.
+  With a chain of files, the files before the failing one are yielded first.
+
+  Pass `verify_crc: false` to skip the check and read files whatever their CRCs are. The stream then
+  raises only on the errors `decode/2` returns.
+  """
+  @spec stream(binary(), keyword()) :: Enumerable.t(Record.t())
+  def stream(data, opts \\ []) when is_binary(data) and is_list(opts) do
+    Stream.resource(
+      fn -> new_cursor(data, build_options(@default_opts, opts)) end,
+      fn cursor ->
+        case verified_step(cursor) do
+          {:record, record, cursor} -> {[record], cursor}
+          :done -> {:halt, cursor}
+          {:error, reason, rest} -> raise ExtFit.DecodeError, reason: reason, rest: rest
+        end
+      end,
+      fn _cursor -> :ok end
+    )
+  end
+
+  # `step/1`, preceded for the first record of each file by the checks of its CRCs.
+  defp verified_step({:header, data, state} = cursor) do
+    with :ok <- verify_file_crcs(data, state), do: step(cursor)
+  end
+
+  defp verified_step({:next_file, data, state}) when data != <<>>, do: verified_step(next_header(data, state))
+  defp verified_step(cursor), do: step(cursor)
+
+  # The file starts at `data`. Errors carry the whole file as `rest`, like the header errors.
+  defp verify_file_crcs(data, state) do
+    if state.opts.verify_crc do
+      case read_fit_header(data, state) do
+        {:ok, header, rest, state} ->
+          {_body, tail} = split_body(rest, header.body_size)
+
+          with :ok <- check_header_crc(header),
+               :ok <- check_file_crc(tail, state) do
+            :ok
+          else
+            {:error, reason} -> {:error, reason, data}
+          end
+
+        {:error, _reason, _rest} = error ->
+          error
+      end
+    else
+      :ok
+    end
+  end
+
+  defp check_header_crc(%FitHeader{crc: %FitCrc{matched: false}}), do: {:error, "Header CRC mismatch"}
+  defp check_header_crc(%FitHeader{}), do: :ok
+
+  defp check_file_crc(tail, state) do
+    case read_fit_crc(tail, state) do
+      {:ok, %FitCrc{matched: true}, _rest, _state} -> :ok
+      {:ok, %FitCrc{matched: false}, _rest, _state} -> {:error, "File CRC mismatch"}
+      {:error, reason, _rest} -> {:error, reason}
+    end
+  end
+
   defp collect(cursor, records) do
     case step(cursor) do
       {:record, record, cursor} -> collect(cursor, [record | records])
@@ -165,9 +252,9 @@ defmodule ExtFit.Decode do
 
   defp step({:next_file, <<>>, _state}), do: :done
 
-  defp step({:next_file, data, state}) do
-    step({:header, data, new_file_state(data, state.opts, state.chunk, false)})
-  end
+  defp step({:next_file, data, state}), do: step(next_header(data, state))
+
+  defp next_header(data, state), do: {:header, data, new_file_state(data, state.opts, state.chunk, false)}
 
   defp build_options(default_opts, opts) do
     # TODO: validate options

@@ -38,6 +38,17 @@ end
 hd(record)
 ```
 
+To avoid holding every decoded record in memory, `ExtFit.Decode.stream/2` decodes lazily. It refuses a file
+with a wrong CRC by raising `ExtFit.DecodeError` (pass `verify_crc: false` to skip the check):
+
+```elixir
+"my-file.fit"
+|> File.read!()
+|> ExtFit.Decode.stream()
+|> Stream.filter(&match?(%ExtFit.Record.FitData{def_mesg: %{mesg_type: %ExtFit.Profile.Messages.Record{}}}, &1))
+|> Enum.take(10)
+```
+
 The docs can be found at <https://hexdocs.pm/ext_fit>.
 
 FIT structs are very large, you might want to take a look at
