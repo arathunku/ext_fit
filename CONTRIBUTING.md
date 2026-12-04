@@ -11,6 +11,8 @@ $ cd ext_fit
 $ mix deps.get
 # ensure everything works
 $ mix test 
+# also run the slow tests (every fixture at every chunk size of a chunked stream)
+$ mix test --include slow
 # do your changes
 $ mix check
 ```

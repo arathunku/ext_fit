@@ -34,7 +34,7 @@ defmodule ExtFit.Decode do
     only: nil
   }
 
-  @stream_options [:only, :framing]
+  @stream_options [:only, :framing, :drain_on_error]
   @framing_kinds [:header, :definition, :crc]
 
   @doc "See `decode/2` for details. `decode!` raises an error in case decoding fails."
@@ -114,10 +114,23 @@ defmodule ExtFit.Decode do
       |> Stream.filter(&match?(%ExtFit.Record.FitData{def_mesg: %{mesg_type: %ExtFit.Profile.Messages.Record{}}}, &1))
       |> Enum.take(10)
 
-  A stream of a valid file yields the same records as `decode/2`. Where `decode/2` returns
+  `data` is a FIT binary or an enumerable of binaries, the chunks of the input in any sizes. A file
+  read with `File.stream!/2` is read chunk by chunk, not into memory whole (see `drain_on_error` below
+  for what an error reads):
+
+      "my-file.fit"
+      |> File.stream!(65_536)
+      |> ExtFit.Decode.stream(only: [:lap])
+      |> Enum.to_list()
+
+  Chunks are read as the stream is consumed, empty ones are skipped, and an element that is not a binary
+  raises `ArgumentError` when it is reached. The source is closed when the stream ends, is stopped by the
+  consumer or raises. Iodata is not accepted: `[1, 2, 3]` raises `ArgumentError`.
+
+  A stream of a valid file yields the same records as `decode/2`, whatever the chunks. Where `decode/2` returns
   `{:error, reason, records, rest}` for a file whose CRCs match (or with `verify_crc: false`), the stream
-  yields `records`, then raises `ExtFit.DecodeError` with the same `reason` and `rest`. A consumer that
-  stops before that point never sees the error.
+  yields `records`, then raises `ExtFit.DecodeError` with the same `reason` and, for a binary or with
+  `drain_on_error: true`, the same `rest`. A consumer that stops before that point never sees the error.
 
   ## Filters
 
@@ -141,31 +154,324 @@ defmodule ExtFit.Decode do
 
   ## CRC
 
-  Unlike `decode/2`, which sets `:matched` on the CRC records, a stream refuses a file whose CRC does
-  not match. While `verify_crc` is `true` (the default), the header and the file CRC of each file are
-  checked before any of that file's records are yielded, and a mismatch raises `ExtFit.DecodeError`
+  Unlike `decode/2`, which sets `:matched` on the CRC records, a stream of a binary refuses a file whose
+  CRC does not match. While `verify_crc` is `true` (the default), the header and the file CRC of each
+  file are checked before any of that file's records are yielded, and a mismatch raises `ExtFit.DecodeError`
   (reason `"Header CRC mismatch"` or `"File CRC mismatch"`) with the file's bytes as `rest`. A header
   CRC stored as 0 was not computed and is not checked, and the header CRC is checked first. A file
   whose CRC is cut off raises `"Mismatch to read fit CRC"` the same way, so with the default options a
   truncated file raises that reason before its first record, not the framing error `decode/2` returns.
   With a chain of files, the files before the failing one are yielded first.
 
+  A stream of chunks checks the CRCs as the bytes arrive, so it cannot refuse a file before its first
+  record. A header CRC mismatch raises before the header is yielded. A file CRC mismatch raises after
+  the records of the file and before its `ExtFit.Record.FitCrc`, with the two CRC bytes and the rest of the
+  input as `rest`. A file cut before its CRC raises the framing error `decode/2` returns, not
+  `"Mismatch to read fit CRC"` before its first record. With `verify_crc: false`, and for files whose
+  CRCs match, the records and the errors are the ones of the stream of the whole binary.
+
+  ## `drain_on_error`
+
+  A boolean, `false` by default, that decides what the `rest` of an `ExtFit.DecodeError` of a stream of
+  chunks holds. By default `rest` holds only the undecoded bytes read so far, and the source is halted
+  without reading further. With `drain_on_error: true` the source is read to its end first, so `rest`
+  runs through the end of the input and, for the same error (with `verify_crc: false`, or a file whose CRCs
+  match), equals the one of the stream of the whole binary, at the cost of reading what is left of the
+  input into memory. While it drains, a later element that is not a binary, or a failure of the source,
+  replaces the `ExtFit.DecodeError`. It applies to `ExtFit.DecodeError` only: an element that
+  is not a binary, or a failure of the source or of a processor, is raised as it is. A binary is in memory
+  whole and its `rest` is always complete, so the option has no effect on it; `decode/2` raises
+  `ArgumentError` for it. Any other value than a boolean raises `ArgumentError` when `stream/2` is called.
+
   Pass `verify_crc: false` to skip the check and read files whatever their CRCs are. The stream then
   raises only on the errors `decode/2` returns.
   """
-  @spec stream(binary(), keyword()) :: Enumerable.t(Record.t())
-  def stream(data, opts \\ []) when is_binary(data) and is_list(opts) do
+  @spec stream(binary() | Enumerable.t(binary()), keyword()) :: Enumerable.t(Record.t())
+  def stream(data, opts \\ []) when is_list(opts) do
     {filters, decode_opts} = Keyword.split(opts, @stream_options)
     only = fetch_only!(filters)
     framing = fetch_framing!(filters, only)
+    drain_on_error = fetch_drain_on_error!(filters)
     decode_opts = @default_opts |> build_options(decode_opts) |> Map.put(:only, only)
 
+    stream_input(data, decode_opts, framing, drain_on_error)
+  end
+
+  defp stream_input(data, decode_opts, framing, _drain_on_error) when is_binary(data) do
     Stream.resource(
       fn -> new_cursor(data, decode_opts) end,
       &next_records(&1, framing),
       fn _cursor -> :ok end
     )
   end
+
+  defp stream_input(source, decode_opts, framing, drain_on_error) do
+    if Enumerable.impl_for(source) == nil do
+      raise ArgumentError, "stream/2 takes a binary or an enumerable of binaries, got: #{inspect(source)}"
+    end
+
+    Stream.resource(
+      fn -> start_chunked(source, decode_opts, drain_on_error) end,
+      &next_chunked_records(&1, framing),
+      &close_source/1
+    )
+  end
+
+  # Chunked input
+  #
+  # The driver steps the same cursor as the binary input, over a window of the input that it first fills
+  # from the source with the bytes the next step needs (the size rules below). A source that ends first
+  # leaves the step what is there, so it returns the error the whole input would. A decode error has the
+  # bytes read as its `rest`, plus the rest of the source with `drain_on_error`, and the file CRC is the
+  # running CRC of the bytes consumed.
+  #
+  # `pending` is how many bytes of the file's body the source has yet to deliver. The driver is
+  # `%{cursor, source, pending, crc, drain_on_error, failure}`.
+  defp start_chunked(source, decode_opts, drain_on_error) do
+    %{
+      cursor: new_cursor(<<>>, decode_opts),
+      source: open_source(source),
+      pending: 0,
+      crc: nil,
+      drain_on_error: drain_on_error,
+      failure: nil
+    }
+  end
+
+  defp open_source(enumerable) do
+    {:suspended, nil, continuation} =
+      Enumerable.reduce(enumerable, {:suspend, nil}, fn chunk, _acc -> {:suspend, chunk} end)
+
+    {:cont, continuation}
+  end
+
+  defp close_source(%{source: {:cont, continuation}}) do
+    continuation.({:halt, nil})
+    :ok
+  end
+
+  defp close_source(_acc), do: :ok
+
+  # Halts the source, once, from its latest continuation, while a failure is being reported. What the
+  # halt raises is logged and dropped, the failure being reported comes first.
+  defp halt_source({:cont, continuation}) do
+    continuation.({:halt, nil})
+    :done
+  catch
+    kind, reason ->
+      Logger.warning(
+        "closing the source of a stream failed: " <> Exception.format_banner(kind, reason, __STACKTRACE__)
+      )
+
+      :done
+  end
+
+  defp halt_source(:done), do: :done
+
+  # The next chunk of the source, which ends at `:done`. A chunk that is not a binary closes the source
+  # and is thrown to `next_chunked_records/2`, and so is a failure of the source, which has cleaned up
+  # after itself.
+  defp pull(:done), do: :done
+
+  defp pull({:cont, continuation}) do
+    case resume(continuation) do
+      {:suspended, chunk, continuation} when is_binary(chunk) ->
+        {:chunk, chunk, {:cont, continuation}}
+
+      {:suspended, element, continuation} ->
+        halt_source({:cont, continuation})
+        throw({__MODULE__, :invalid_chunk, element})
+
+      {_done_or_halted, _acc} ->
+        :done
+    end
+  end
+
+  defp resume(continuation) do
+    continuation.({:cont, nil})
+  catch
+    kind, reason -> throw({__MODULE__, :source_failed, {kind, reason, __STACKTRACE__}})
+  end
+
+  defp drain(source), do: source |> drain_chunks([]) |> IO.iodata_to_binary()
+
+  defp drain_chunks(source, chunks) do
+    case pull(source) do
+      {:chunk, chunk, source} -> drain_chunks(source, [chunks, chunk])
+      :done -> chunks
+    end
+  end
+
+  # Appends chunks to `window` until it has the bytes `bytes_needed.(window)` or the source is done.
+  defp fill(window, source, bytes_needed) do
+    if byte_size(window) >= bytes_needed.(window) do
+      {window, source}
+    else
+      case pull(source) do
+        {:chunk, chunk, source} -> fill(window <> chunk, source, bytes_needed)
+        :done -> {window, :done}
+      end
+    end
+  end
+
+  # A failure is raised on the call after the one that stored it. `Stream.resource` runs `after_fun` with
+  # the accumulator the raising call started with, and that holds a source continuation the call has
+  # since moved past. The failure is stored with `source: :done` (the source halted once, or dead), so
+  # `close_source/1` does not halt it again. An exception built here is raised, for a stacktrace of this
+  # call; what the source or a processor raised is reraised with its own stacktrace.
+  defp next_chunked_records(%{failure: {:raise, exception}}, _framing), do: raise(exception)
+
+  defp next_chunked_records(%{failure: {:reraise, kind, reason, stacktrace}}, _framing),
+    do: :erlang.raise(kind, reason, stacktrace)
+
+  defp next_chunked_records(acc, framing) do
+    advance_chunked(acc, framing)
+  catch
+    {__MODULE__, :invalid_chunk, element} ->
+      message = "the chunks of the input must be binaries, got: #{inspect(element)}"
+      {[], fail(%{acc | source: :done}, {:raise, %ArgumentError{message: message}})}
+
+    {__MODULE__, :source_failed, {kind, reason, stacktrace}} ->
+      {[], fail(%{acc | source: :done}, {:reraise, kind, reason, stacktrace})}
+  end
+
+  # Stores the failure and halts the source, which is `:done` when it ended or failed.
+  defp fail(acc, failure), do: %{acc | source: halt_source(acc.source), failure: failure}
+
+  defp advance_chunked(acc, framing) do
+    case chunked_step(acc) do
+      {:record, record, acc} ->
+        {if(yield?(record, framing), do: [record], else: []), acc}
+
+      {:skipped, acc} ->
+        advance_chunked(acc, framing)
+
+      {:done, acc} ->
+        {:halt, acc}
+
+      {:error, reason, rest, %{drain_on_error: true} = acc} ->
+        error = ExtFit.DecodeError.exception(reason: reason, rest: rest <> drain(acc.source))
+        {[], fail(%{acc | source: :done}, {:raise, error})}
+
+      {:error, reason, rest, acc} ->
+        {[], fail(acc, {:raise, ExtFit.DecodeError.exception(reason: reason, rest: rest)})}
+
+      {:raised, kind, reason, stacktrace, acc} ->
+        {[], fail(acc, {:reraise, kind, reason, stacktrace})}
+    end
+  end
+
+  defp chunked_step(%{cursor: {:header, window, state}} = acc) do
+    {window, source} = fill(window, acc.source, &header_bytes_needed/1)
+    acc = %{acc | source: source}
+
+    with {:record, header, {:body, body, tail, state}} <- step_record({:header, window, %{state | fit_start: window}}),
+         :ok <- check_header_crc(header) do
+      crc = if state.opts.verify_crc, do: CRC.crc(binary_part(window, 0, header.header_size))
+      acc = %{acc | cursor: {:body, body, tail, state}, pending: header.body_size - byte_size(body), crc: crc}
+      {:record, header, acc}
+    else
+      {:error, reason, rest} -> {:error, reason, rest, acc}
+      {:error, reason} -> {:error, reason, window, acc}
+    end
+  end
+
+  defp chunked_step(%{cursor: {:body, body, tail, state}} = acc) do
+    {body, tail, pending, source} = fill_body(body, tail, acc.pending, acc.source, state)
+    acc = %{acc | source: source, pending: pending}
+
+    case body do
+      <<>> -> chunked_step(%{acc | cursor: {:crc, tail, state}})
+      _body -> step_chunked_body(body, tail, state, acc)
+    end
+  end
+
+  defp chunked_step(%{cursor: {:crc, window, state}} = acc) do
+    {window, source} = fill(window, acc.source, fn _window -> 2 end)
+    acc = %{acc | source: source}
+
+    case read_fit_crc(window, state, fn -> acc.crc end) do
+      {:ok, %FitCrc{matched: false}, _rest, _state} -> {:error, "File CRC mismatch", window, acc}
+      {:ok, crc, rest, state} -> {:record, crc, %{acc | cursor: {:next_file, rest, state}}}
+      {:error, reason, rest} -> {:error, reason, rest, acc}
+    end
+  end
+
+  defp chunked_step(%{cursor: {:next_file, window, state}} = acc) do
+    {window, source} = fill(window, acc.source, fn _window -> 1 end)
+    acc = %{acc | source: source}
+
+    case window do
+      <<>> -> {:done, acc}
+      _window -> chunked_step(%{acc | cursor: next_header(window, state)})
+    end
+  end
+
+  # `body` is the part of the file's body that arrived: the bytes past it that a chunk brings go to `tail`.
+  defp fill_body(body, tail, pending, source, state) do
+    if pending == 0 or byte_size(body) >= record_bytes_needed(body, state) do
+      {body, tail, pending, source}
+    else
+      case pull(source) do
+        {:chunk, chunk, source} ->
+          take = min(pending, byte_size(chunk))
+          <<part::binary-size(^take), surplus::binary>> = chunk
+          fill_body(body <> part, tail <> surplus, pending - take, source, state)
+
+        :done ->
+          {body, tail, pending, :done}
+      end
+    end
+  end
+
+  # The processors run in `step_record/1`, while `acc.source` is the latest continuation of the source. A
+  # failure of theirs is returned with that `acc`, so the source is halted from where it stands.
+  defp step_chunked_body(body, tail, state, acc) do
+    case step_body_record(body, tail, state) do
+      {:record, record, {:body, rest, _tail, state}} -> {:record, record, consume(acc, body, rest, tail, state)}
+      {:skipped, {:body, rest, _tail, state}} -> {:skipped, consume(acc, body, rest, tail, state)}
+      {:error, reason, rest} -> {:error, reason, rest, acc}
+      {:raised, kind, reason, stacktrace} -> {:raised, kind, reason, stacktrace, acc}
+    end
+  end
+
+  defp step_body_record(body, tail, state) do
+    step_record({:body, body, tail, state})
+  catch
+    kind, reason -> {:raised, kind, reason, __STACKTRACE__}
+  end
+
+  # `rest` is what is left of `body` after a record was read.
+  defp consume(acc, body, rest, tail, state) do
+    crc = if state.opts.verify_crc, do: CRC.update(acc.crc, binary_part(body, 0, byte_size(body) - byte_size(rest)))
+    %{acc | cursor: {:body, rest, tail, state}, crc: crc}
+  end
+
+  # The bytes of `body` `read_record/2` needs before it can tell a record from an error.
+  defp record_bytes_needed(<<>>, _state), do: 1
+
+  defp record_bytes_needed(<<header::binary-size(1), rest::binary>>, state) do
+    case record_kind(header) do
+      {:definition, record_header} ->
+        1 + definition_bytes_needed(rest, record_header)
+
+      {:data, record_header} ->
+        case data_record_size(record_header.local_mesg_num, state) do
+          {:ok, size} -> size
+          # A missing definition needs no more bytes: `read_data_record/3` errors on the header byte alone.
+          :missing -> 1
+        end
+    end
+  end
+
+  # `rest` follows the record header: the reserved byte, the architecture, the global message number and
+  # the fields count, then the fields.
+  defp definition_bytes_needed(<<_head::binary-size(4), fields_count, rest::binary>>, record_header) do
+    {_status, size} = definition_size(rest, fields_count, record_header.is_developer_data)
+    5 + size
+  end
+
+  defp definition_bytes_needed(_rest, _record_header), do: 5
 
   defp next_records(cursor, framing) do
     case verified_step(cursor) do
@@ -179,11 +485,18 @@ defmodule ExtFit.Decode do
   defp reject_stream_options!(opts) do
     for option <- @stream_options, Keyword.has_key?(opts, option) do
       raise ArgumentError,
-            "the #{inspect(option)} option is only available in ExtFit.Decode.stream/2: decode/2 returns " <>
-              "every record, so that `ExtFit.Encode.encode!(records) <> rest` rebuilds the input"
+            "the #{inspect(option)} option is only available in ExtFit.Decode.stream/2: decode/2 reads the whole input " <>
+              "and returns every record, so that `ExtFit.Encode.encode!(records) <> rest` rebuilds the input"
     end
 
     :ok
+  end
+
+  defp fetch_drain_on_error!(filters) do
+    case Keyword.get(filters, :drain_on_error, false) do
+      value when is_boolean(value) -> value
+      other -> raise ArgumentError, "the :drain_on_error option takes a boolean, got: #{inspect(other)}"
+    end
   end
 
   defp fetch_only!(filters) do
@@ -427,19 +740,23 @@ defmodule ExtFit.Decode do
     {:ok, header, rest, %{state | chunk: next_chunk}}
   end
 
-  defp read_fit_crc(<<crc::integer-little-size(2)-unit(8), rest::binary>>, state) do
+  # `data` starts at the file's CRC bytes, so the CRC of the file is the one of its bytes before `data`.
+  defp read_fit_crc(data, state) do
+    read_fit_crc(data, state, fn ->
+      CRC.crc(binary_part(state.fit_start, 0, byte_size(state.fit_start) - byte_size(data)))
+    end)
+  end
+
+  # `file_crc` returns the CRC of the file's bytes before its CRC, and is called only to verify it.
+  defp read_fit_crc(<<crc::integer-little-size(2)-unit(8), rest::binary>>, state, file_crc) do
     {chunk, next_chunk} = Chunk.mark(state.chunk, 2)
 
-    matched =
-      if state.opts.verify_crc do
-        covered = byte_size(state.fit_start) - byte_size(rest) - 2
-        CRC.crc(binary_part(state.fit_start, 0, covered)) == crc
-      end
+    matched = if state.opts.verify_crc, do: file_crc.() == crc
 
     {:ok, %FitCrc{crc: if(crc != 0, do: crc), matched: matched, __chunk__: chunk}, rest, %{state | chunk: next_chunk}}
   end
 
-  defp read_fit_crc(rest, _), do: {:error, "Mismatch to read fit CRC", rest}
+  defp read_fit_crc(rest, _state, _file_crc), do: {:error, "Mismatch to read fit CRC", rest}
 
   # handle gracefully truncated files
   defp split_body(data, body_size) when byte_size(data) < body_size, do: {data, <<>>}
@@ -575,7 +892,8 @@ defmodule ExtFit.Decode do
 
   # The bytes of a definition after its fields count. Every field definition is 3 bytes: the field
   # definitions, then for developer data the count of developer field definitions and those.
-  # `:incomplete` when `rest` does not even reach the count of developer field definitions.
+  # `{:incomplete, size}` when `rest` does not even reach the count of developer field definitions, with
+  # the bytes it needs to.
   defp definition_size(_rest, fields_count, false), do: {:ok, fields_count * 3}
 
   defp definition_size(rest, fields_count, true) do
@@ -586,7 +904,7 @@ defmodule ExtFit.Decode do
         {:ok, fields_size + 1 + dev_fields_count * 3}
 
       _ ->
-        :incomplete
+        {:incomplete, fields_size + 1}
     end
   end
 

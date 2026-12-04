@@ -48,6 +48,17 @@ with a wrong CRC by raising `ExtFit.DecodeError` (pass `verify_crc: false` to sk
 |> Enum.take(10)
 ```
 
+`stream/2` also takes an enumerable of binaries, so a large file is read chunk by chunk (an error stops
+reading at the chunk that holds the failing record, unless you pass `drain_on_error: true` to get the whole rest of
+the input in `ExtFit.DecodeError`'s `rest`):
+
+```elixir
+"my-file.fit"
+|> File.stream!(65_536)
+|> ExtFit.Decode.stream(only: [:lap])
+|> Enum.to_list()
+```
+
 `only:` lists the messages to yield, and the others are skipped without being decoded. See the `stream/2`
 docs for the `framing:` option.
 

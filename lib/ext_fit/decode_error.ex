@@ -3,9 +3,12 @@ defmodule ExtFit.DecodeError do
   Raised by `ExtFit.Decode.stream/2` when the input cannot be decoded further.
 
     - `:reason` - the reason `ExtFit.Decode.decode/2` returns in its error tuple, or the CRC check
-      that failed before the file was read (`"Header CRC mismatch"`, `"File CRC mismatch"`)
+      that failed. A `"Header CRC mismatch"` is raised before the file's records in both kinds of
+      stream. A `"File CRC mismatch"` is raised before the file's records for a binary, and after them
+      for a stream of chunks
     - `:rest` - the undecoded bytes, from the start of the record (or file) that failed through the
-      end of the input
+      end of the input. For a file CRC mismatch of a stream of chunks, from the CRC bytes. A stream of
+      chunks without `drain_on_error: true` stops at the bytes it has read
   """
 
   defexception [:reason, :rest]

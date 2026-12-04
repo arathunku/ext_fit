@@ -20,6 +20,12 @@
   `ExtFit.DecodeError` where `decode/2` returns an error. While `verify_crc` is `true`, it also raises before
   the first record of a file whose header or file CRC does not match or is missing (`verify_crc: false` skips
   that check)
+- `ExtFit.Decode.stream/2` also takes an enumerable of binaries, such as `File.stream!(path, 65_536)`, and reads it as
+  the stream is consumed. It yields the records of the binary stream, and checks the CRCs as the bytes arrive: a file
+  CRC mismatch raises after the file's records, not before its first. The `rest` of an `ExtFit.DecodeError` holds
+  the bytes read so far and the source is halted; `drain_on_error: true` reads the source to its end, so `rest`
+  equals the binary stream's for the same error, with `verify_crc: false` or a file whose CRCs match (`decode/2`
+  raises `ArgumentError` for the option)
 - `ExtFit.Decode.stream/2` options `only` (the messages to yield, the others are skipped without being decoded) and
   `framing` (which of `:header`, `:definition` and `:crc` to yield, all by default, none with `only`). A record
   that is yielded equals the one of the unfiltered stream. `decode/2` raises `ArgumentError` for either option
