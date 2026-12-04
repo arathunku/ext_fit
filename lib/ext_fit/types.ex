@@ -3,13 +3,14 @@ defmodule ExtFit.Types.BaseType do
   FIT base type (for example `:uint8`) with its numeric `:id`, byte `:size` and
   `:invalid` marker value.
   """
-  defstruct name: nil, id: nil, size: nil, invalid: nil
+  @enforce_keys [:name, :id, :size, :invalid]
+  defstruct @enforce_keys
 
   @type t() :: %__MODULE__{
           name: atom(),
           id: non_neg_integer(),
           size: non_neg_integer(),
-          invalid: nil | non_neg_integer()
+          invalid: non_neg_integer()
         }
 
   defimpl Inspect do
