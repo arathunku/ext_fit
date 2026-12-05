@@ -29,20 +29,21 @@ defmodule ExtFit.Processor.DefaultProcessor do
     if Enum.find(fields, &(Field.name(&1) == :event_timestamp_12)) do
       fields =
         Enum.map(fields, fn
-          %{field: %{name: :event_timestamp}, value: value} = field when is_number(value) ->
-            fraction =
-              value
-              |> Decimal.from_float()
-              |> Decimal.round(6)
-              |> Cldr.Digits.fraction_as_integer()
+          %{field: %{name: :event_timestamp}, value: value} = field when is_float(value) ->
+            # A corrupted field definition can make the value too large for a DateTime: it is left as it is.
+            case DateTime.from_unix(trunc(@fit_utc_reference_s + value)) do
+              {:ok, date_time} ->
+                fraction =
+                  value
+                  |> Decimal.from_float()
+                  |> Decimal.round(6)
+                  |> Cldr.Digits.fraction_as_integer()
 
-            value =
-              (@fit_utc_reference_s + value)
-              |> trunc()
-              |> DateTime.from_unix!()
-              |> Map.put(:microsecond, {fraction, 6})
+                %{field | units: nil, value: Map.put(date_time, :microsecond, {fraction, 6})}
 
-            %{field | units: nil, value: value}
+              {:error, _reason} ->
+                field
+            end
 
           field ->
             field
@@ -73,16 +74,24 @@ defmodule ExtFit.Processor.DefaultProcessor do
     }
   end
 
-  defp process_field_value(value, %{type: %FieldType{name: :date_time}}) do
-    DateTime.from_unix!(@fit_utc_reference_s + (value || 0))
-  end
+  defp process_field_value(value, %{type: %FieldType{name: :date_time}}), do: to_date_time(value, & &1)
 
-  defp process_field_value(value, %{type: %FieldType{name: :local_date_time}}) do
-    (@fit_utc_reference_s + (value || 0))
-    |> DateTime.from_unix!()
-    |> DateTime.to_naive()
-  end
+  defp process_field_value(value, %{type: %FieldType{name: :local_date_time}}),
+    do: to_date_time(value, &DateTime.to_naive/1)
 
   defp process_field_value(value, %{type: %FieldType{}}), do: value
   defp process_field_value(value, %{type: %BaseType{}}), do: value
+
+  # A corrupted field definition can give a date_time field several elements, or a base type that is not an
+  # integer: each element converts on its own, one that is not a valid timestamp is left as it is.
+  defp to_date_time(values, finish) when is_list(values), do: Enum.map(values, &to_date_time(&1, finish))
+
+  defp to_date_time(value, finish) when is_integer(value) do
+    case DateTime.from_unix(@fit_utc_reference_s + value) do
+      {:ok, date_time} -> finish.(date_time)
+      {:error, _reason} -> value
+    end
+  end
+
+  defp to_date_time(value, _finish), do: value
 end

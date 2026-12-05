@@ -1073,10 +1073,7 @@ defmodule ExtFit.Decode do
         size = field_def.size
         <<_::binary-size(^offset), bin::binary-size(^size), _::binary>> = data
 
-        case read_field_raw_value(bin, def_mesg.endian, field_def) do
-          nil -> state
-          raw_value -> %{state | compressed_last_timestamp: raw_value}
-        end
+        put_compressed_last_timestamp(state, read_field_raw_value(bin, def_mesg.endian, field_def))
       end)
 
     fields_size = record_size - 1
@@ -1084,6 +1081,15 @@ defmodule ExtFit.Decode do
     {_chunk, next_chunk} = Chunk.mark(state.chunk, record_size)
 
     {:skipped, rest, %{state | chunk: next_chunk}}
+  end
+
+  # A corrupted field definition can make the timestamp field an array: its last integer element anchors, as
+  # for an accumulator. Anything else (invalid, a float base type) leaves the anchor as it is.
+  defp put_compressed_last_timestamp(state, raw_value) do
+    case seed_value(raw_value) do
+      nil -> state
+      timestamp -> %{state | compressed_last_timestamp: timestamp}
+    end
   end
 
   defp compressed_timestamp(time_offset, state),
@@ -1459,8 +1465,8 @@ defmodule ExtFit.Decode do
         end
 
       state =
-        if fd.field_def && fd.field_def.num == Profile.Messages.field_num(:timestamp) && raw_value do
-          %{state | compressed_last_timestamp: raw_value}
+        if fd.field_def && fd.field_def.num == Profile.Messages.field_num(:timestamp) do
+          put_compressed_last_timestamp(state, raw_value)
         else
           state
         end
@@ -1495,8 +1501,8 @@ defmodule ExtFit.Decode do
   defp read_field(bin, endian, field_def), do: read_value(bin, endian, field_def)
 
   defp read_value(bin, _endian, %{base_type: %{name: :string}}) do
-    case consume_string_until_null_or_end(bin) do
-      [] -> :invalid
+    case read_string(bin) do
+      "" -> :invalid
       string -> string
     end
   end
@@ -1607,12 +1613,21 @@ defmodule ExtFit.Decode do
     end
   end
 
-  defp consume_string_until_null_or_end(<<>>), do: []
-  defp consume_string_until_null_or_end(<<0, _rest::binary>>), do: []
+  # The bytes up to the first NUL. Invalid UTF-8 bytes are dropped, as the Java SDK's FieldBase.read does
+  # (its UTF-8 decoder uses CodingErrorAction.IGNORE); `FieldData.bytes` keeps them.
+  defp read_string(bin) do
+    string =
+      case :binary.match(bin, <<0>>) do
+        {nul, 1} -> binary_part(bin, 0, nul)
+        :nomatch -> bin
+      end
 
-  defp consume_string_until_null_or_end(<<c::utf8, rest::binary>>) do
-    List.to_string([c | consume_string_until_null_or_end(rest)])
+    if String.valid?(string), do: string, else: drop_invalid_utf8(string, <<>>)
   end
+
+  defp drop_invalid_utf8(<<>>, acc), do: acc
+  defp drop_invalid_utf8(<<c::utf8, rest::binary>>, acc), do: drop_invalid_utf8(rest, <<acc::binary, c::utf8>>)
+  defp drop_invalid_utf8(<<_invalid, rest::binary>>, acc), do: drop_invalid_utf8(rest, acc)
 
   # From spec:
   # Scaling and offset defined in Profile.xlsx for the native data

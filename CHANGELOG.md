@@ -50,6 +50,14 @@
 
 ### Bug fixes
 
+- `ExtFit.Decode.decode/2` and `stream/2` no longer raise on corrupted input (`stream/2` of a binary raises
+  only `ExtFit.DecodeError`). A string field with invalid UTF-8 bytes dropped the whole decode with a
+  `FunctionClauseError`: it now drops the invalid bytes, as the Java SDK does, and keeps the raw bytes in `bytes`. A
+  `date_time` or `local_date_time` field whose definition size made it an array raised an `ArithmeticError` in the
+  default processor: each element is converted, and a value that is not an integer timestamp is left as it is. A
+  `timestamp` field defined as an array raised an `ArithmeticError` at the next compressed timestamp: its last
+  integer element anchors it. An `hr` `event_timestamp` too large for a `DateTime` raised an `ArgumentError`: it is left
+  as it is
 - An expanded component whose value, converted to its target field's raw value, equals the target base type's invalid
   value decodes as invalid (`raw_value` and `value` are `nil`), as the FIT JS and Python SDKs do. Before, an `event`
   `gear_change_data` with `front_gear` bits 0 decoded `front_gear` (a `uint8z`) as 0. Garmin's Java FitCSVTool differs: it
