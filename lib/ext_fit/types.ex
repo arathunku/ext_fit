@@ -231,9 +231,10 @@ defmodule ExtFit.Types.FieldData do
     * `:value` - `:raw_value` divided by scale, minus offset (not for developer
       fields), then changed by the `:processors` (by default: `DateTime` for
       `date_time`, `NaiveDateTime` for `local_date_time`, degrees for semicircles,
-      `DateTime` for `hr` event timestamps). `nil` for invalid or unknown fields.
-    * `:raw_value` - the stored value; `nil` if invalid or unknown (bytes are not
-      read). An array keeps one slot per element: a byte array keeps its `0xFF`
+      `DateTime` for `hr` event timestamps). `nil` for invalid or unknown fields (no scale, offset or processor is known).
+    * `:raw_value` - the stored value; `nil` if invalid, or for a developer field no
+      field_description declared (bytes are not read). A field without a profile
+      definition is read by its base type alone. An array keeps one slot per element: a byte array keeps its `0xFF`
       bytes, any other array has `nil` for an invalid element, and an array whose
       elements are all invalid is `nil`. Accumulated components hold the
       accumulated value, an expanded component equal to its target field's invalid value

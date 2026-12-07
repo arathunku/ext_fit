@@ -966,14 +966,65 @@ defmodule ExtFit.DecodeTest do
              {:timestamp, ~U[2023-06-04 13:33:15Z]},
              {:vertical_oscillation, 87.3},
              {:vertical_ratio, 7.19},
-             {"unknown_107", nil},
+             {"unknown_107", 1},
              {"unknown_134", nil},
-             {"unknown_135", nil},
-             {"unknown_136", nil},
-             {"unknown_137", nil},
-             {"unknown_138", nil},
-             {"unknown_140", nil}
+             {"unknown_135", 1},
+             {"unknown_136", 147},
+             {"unknown_137", 61},
+             {"unknown_138", 59},
+             {"unknown_140", 3504}
            ]
+  end
+
+  describe "fields without a profile definition" do
+    test "an undocumented field of a documented message has its raw value, and no value" do
+      records = "2023-06-04-garmin-955-running.fit" |> read_file() |> Decode.decode!()
+      %FitData{fields: fields} = Enum.at(records, 606)
+
+      unknown = for %{field: nil} = fd <- fields, do: {fd.field_def.num, fd.raw_value, fd.value}
+
+      assert Enum.sort(unknown) == [
+               {107, 1, nil},
+               {134, nil, nil},
+               {135, 1, nil},
+               {136, 147, nil},
+               {137, 61, nil},
+               {138, 59, nil},
+               {140, 3504, nil}
+             ]
+    end
+
+    for endian <- [:little, :big] do
+      test "every field of an unknown message has its raw value, read by its base type, in #{endian} endian" do
+        endian = unquote(endian)
+
+        [record] =
+          decode_message(
+            endian,
+            65_000,
+            [{0, 1, 0x02}, {1, 2, 0x84}, {2, 4, 0x85}, {3, 1, 0x02}, {4, 3, 0x02}, {5, 4, 0x07}],
+            [
+              7,
+              uint(513, 16, endian),
+              sint(-5, 32, endian),
+              0xFF,
+              <<1, 2, 0xFF>>,
+              <<"ab", 0, 0>>
+            ]
+          )
+
+        assert record.def_mesg.mesg_type == nil
+        assert Enum.map(record.fields, & &1.value) == List.duplicate(nil, 6)
+        assert Enum.map(record.fields, & &1.raw_value) == [7, 513, -5, nil, [1, 2, nil], "ab"]
+      end
+    end
+
+    test "a file with undocumented fields encodes to the bytes it was decoded from, from raw values alone" do
+      input = read_file("2023-06-04-garmin-955-running.fit")
+      records = Decode.decode!(input)
+
+      assert ExtFit.Encode.encode!(records, field_bytes: :ignore) == input
+    end
   end
 
   test "marks chunks correctly" do
@@ -1312,6 +1363,9 @@ defmodule ExtFit.DecodeTest do
 
   defp uint(value, bits, :little), do: <<value::size(bits)-little>>
   defp uint(value, bits, :big), do: <<value::size(bits)-big>>
+
+  defp sint(value, bits, :little), do: <<value::size(bits)-little-signed>>
+  defp sint(value, bits, :big), do: <<value::size(bits)-big-signed>>
 
   # Packs `values` of `bits` bits each into the little-endian bit stream FIT components are read from.
   defp pack_bits(values, bits) do

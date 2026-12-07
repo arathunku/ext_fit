@@ -1487,7 +1487,8 @@ defmodule ExtFit.Decode do
 
   # The `:raw_value` of the `ExtFit.Types.FieldData` decoded from `bin` with `field_def`
   # (a `FieldDefinition` or `DevFieldDefinition`) and the definition's `endian`: `nil` for
-  # an unknown field or an invalid value.
+  # an undeclared developer field or an invalid value. A field without a profile definition is read
+  # by its base type alone, as one element or an array of the elements `bin` holds.
   @doc false
   @spec read_field_raw_value(binary(), :little | :big, struct()) :: term()
   def read_field_raw_value(bin, endian, field_def) do
@@ -1497,7 +1498,8 @@ defmodule ExtFit.Decode do
   defp invalid_to_nil(:invalid), do: nil
   defp invalid_to_nil(value), do: value
 
-  defp read_field(_bin, _endian, %{field: nil}), do: nil
+  # A developer field no field_description declared stays unread, see `dev_field_def/4`.
+  defp read_field(_bin, _endian, %Types.DevFieldDefinition{field: nil}), do: nil
   defp read_field(bin, endian, field_def), do: read_value(bin, endian, field_def)
 
   defp read_value(bin, _endian, %{base_type: %{name: :string}}) do
@@ -1513,7 +1515,7 @@ defmodule ExtFit.Decode do
   defp read_value(bin, endian, %{field: field, base_type: %{size: size, name: name, invalid: invalid}}) do
     values = div(byte_size(bin), size)
 
-    case Map.get(field, :array) || values do
+    case profile_array(field) || values do
       true ->
         read_values_array(bin, invalid, endian, name, size)
 
@@ -1524,6 +1526,9 @@ defmodule ExtFit.Decode do
         read_values_array(bin, invalid, endian, name, size)
     end
   end
+
+  defp profile_array(nil), do: nil
+  defp profile_array(field), do: Map.get(field, :array)
 
   # One slot per element, as in the FIT SDKs (JS stream.js readValue, Python decoder.py): an array is
   # invalid when every element is, a byte array keeps all its bytes, any other array has nil in the

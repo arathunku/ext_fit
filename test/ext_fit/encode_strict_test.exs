@@ -18,8 +18,8 @@ defmodule ExtFit.EncodeStrictTest do
   # Which payloads `ExtFit.Encode.encode/2` with `field_bytes: :ignore` cannot reproduce from the
   # decoded `:raw_value`, per fixture and reason, pinned by test/ext_fit/encode_strict_test.exs.
   #
-  #   * `:unknown_field` - a field the profile does not know: it has no `:raw_value`, so it is
-  #     written as the invalid sentinel.
+  #   * `:unknown_field` - a developer field no field_description declared: it has no `:raw_value`,
+  #     so it is written as the invalid sentinel.
   #   * `:string_tail` - a string field with bytes other than NUL after its first NUL: the decoder
   #     reads a string up to the first NUL.
   #
