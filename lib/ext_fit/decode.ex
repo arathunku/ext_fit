@@ -1045,7 +1045,8 @@ defmodule ExtFit.Decode do
 
     {reads, _offset} =
       Enum.reduce(all_field_defs, {[], 0}, fn field_def, {reads, offset} ->
-        # Only a shortcut: `read_field/3` returns nil for a field of no profile field as well.
+        # A field without a profile definition (field 253 of an unknown message, say) never anchors the
+        # clock when decoded, `resolve_field_data` skips it, so the skip path ignores it too.
         if field_def.num == timestamp_num and field_def.field != nil do
           {[{offset, field_def} | reads], offset + field_def.size}
         else
@@ -1242,12 +1243,11 @@ defmodule ExtFit.Decode do
   defp read_field_data(field_def, rest, def_mesg) do
     size = field_def.size
     <<bin::binary-size(^size), rest::binary>> = rest
-    raw_value = read_field(bin, def_mesg.endian, field_def)
 
     field_data = %FieldData{
       field_def: field_def,
       field: field_def.field,
-      raw_value: invalid_to_nil(raw_value),
+      raw_value: read_field_raw_value(bin, def_mesg.endian, field_def),
       bytes: bin
     }
 
@@ -1492,15 +1492,14 @@ defmodule ExtFit.Decode do
   @doc false
   @spec read_field_raw_value(binary(), :little | :big, struct()) :: term()
   def read_field_raw_value(bin, endian, field_def) do
-    invalid_to_nil(read_field(bin, endian, field_def))
+    case read_value(bin, endian, field_def) do
+      :invalid -> nil
+      value -> value
+    end
   end
 
-  defp invalid_to_nil(:invalid), do: nil
-  defp invalid_to_nil(value), do: value
-
   # A developer field no field_description declared stays unread, see `dev_field_def/4`.
-  defp read_field(_bin, _endian, %Types.DevFieldDefinition{field: nil}), do: nil
-  defp read_field(bin, endian, field_def), do: read_value(bin, endian, field_def)
+  defp read_value(_bin, _endian, %Types.DevFieldDefinition{field: nil}), do: nil
 
   defp read_value(bin, _endian, %{base_type: %{name: :string}}) do
     case read_string(bin) do

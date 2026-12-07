@@ -9,7 +9,8 @@
 ### Enhancements
 
 - A field without a profile definition (an undocumented field, or any field of an unknown message) has its
-  `raw_value` decoded by its base type, `value` stays `nil`
+  `raw_value` decoded by its base type, `value` stays `nil`. Code that used `raw_value == nil` to spot an
+  undocumented field now gets its value; an undeclared developer field stays `nil`
 - FIT profile updated from 21.126 to 21.222 (new messages such as `training_settings`, `battery`, the
   `hsa_*` Health SDK logging messages and `skin_temp_overnight`, plus new enum values)
 - `ExtFit.CRC.crc/1` computes the FIT CRC-16, `ExtFit.CRC.update/2` continues it over further chunks

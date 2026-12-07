@@ -265,6 +265,20 @@ defmodule ExtFit.DecodeStreamFilterTest do
 
       assert [1001] = assert_kept_like_unfiltered(file(body), [:record])
     end
+
+    # The timestamp field of a message without a profile definition is no timestamp: the record of 500
+    # anchors the clock, the unknown message of 1000 leaves it there.
+    test "a skipped unknown message with a field 253 leaves the clock of the kept ones after it" do
+      body =
+        definition(0, 20, [{253, 4, 0x86}, {3, 1, 0x02}]) <>
+          definition(1, 65_000, [{253, 4, 0x86}, {0, 1, 0x00}]) <>
+          definition(2, 20, [{3, 1, 0x02}]) <>
+          <<0, 500::little-32, 60>> <>
+          <<1, 1000::little-32, 0>> <>
+          <<compressed_header(2, 9), 61>>
+
+      assert [521] = assert_kept_like_unfiltered(file(body), [:record])
+    end
   end
 
   describe "developer data" do

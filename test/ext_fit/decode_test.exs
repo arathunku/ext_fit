@@ -1019,6 +1019,28 @@ defmodule ExtFit.DecodeTest do
       end
     end
 
+    test "an unknown field whose size is no multiple of its base type is read as bytes" do
+      [record] =
+        decode_message(:little, 65_000, [{0, 3, 0x84}, {1, 3, 0x84}], [<<1, 2, 3>>, <<0xFF, 0xFF, 0xFF>>])
+
+      assert Enum.map(record.fields, & &1.raw_value) == [[1, 2, 3], nil]
+    end
+
+    for endian <- [:little, :big] do
+      test "an unknown message encodes to the bytes it was decoded from, from raw values alone, in #{endian} endian" do
+        endian = unquote(endian)
+
+        input =
+          fit_file([
+            unknown_definition(endian, 65_000),
+            [0x00, 7, uint(513, 16, endian), sint(-5, 32, endian)]
+          ])
+
+        assert {:ok, records} = Decode.decode(input)
+        assert ExtFit.Encode.encode!(records, field_bytes: :ignore) == input
+      end
+    end
+
     test "a file with undocumented fields encodes to the bytes it was decoded from, from raw values alone" do
       input = read_file("2023-06-04-garmin-955-running.fit")
       records = Decode.decode!(input)
@@ -1346,12 +1368,27 @@ defmodule ExtFit.DecodeTest do
 
   # Decodes the concatenated `messages` (definitions and data) as a FIT file body.
   defp decode_body(messages, opts \\ []) do
+    {:ok, records} = messages |> fit_file() |> Decode.decode(opts)
+
+    records
+  end
+
+  # The definition of local message 0 with a uint8, a uint16 and a sint32 field.
+  defp unknown_definition(endian, global_mesg_num) do
+    {arch, mesg_num} =
+      case endian do
+        :little -> {0, <<global_mesg_num::16-little>>}
+        :big -> {1, <<global_mesg_num::16-big>>}
+      end
+
+    [<<0x40, 0, arch>>, mesg_num, 3, <<0, 1, 0x02, 1, 2, 0x84, 2, 4, 0x85>>]
+  end
+
+  defp fit_file(messages) do
     body = IO.iodata_to_binary(messages)
     header = <<14, 16, 100::16-little, byte_size(body)::32-little, ".FIT", 0, 0>>
 
-    {:ok, records} = Decode.decode(header <> body <> <<0, 0>>, opts)
-
-    records
+    header <> body <> <<0, 0>>
   end
 
   defp hr_event_timestamps(records) do
