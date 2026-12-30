@@ -78,8 +78,8 @@ gain gets locked in. Allocation moves by up to about 4% between runs of the same
 are not counted. Reductions are recorded and printed but not gated: they move by up to 9% between runs
 of the same code. Regenerate with `EXT_FIT_REGEN_PERF_BASELINE=1 mix test test/ext_fit/decode_perf_test.exs`
 (the run fails on purpose) and review the diff. Numbers are only compared on the OTP release and Elixir
-major.minor they were recorded on; elsewhere the test prints a note and passes. CI runs OTP 28 and Elixir
-1.20 (`.github/workflows/elixir-quality-checks.yml`), so record the baseline on those.
+major.minor they were recorded on; elsewhere the test prints a note and passes. CI runs OTP 29 and Elixir
+1.20 (`.github/workflows/elixir-build-and-test.yml`), so record the baseline on those.
 
 ### Performance
 

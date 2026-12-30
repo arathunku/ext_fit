@@ -50,6 +50,8 @@ defmodule ExtFit.DecodeStreamChunkedTest do
   end
 
   describe "the records of a valid file" do
+    # Decodes every fixture many times, which can take over 60 seconds on a 4-core CI runner.
+    @tag timeout: 300_000
     test "equal the binary stream's for every chunk size, under each option set" do
       fixtures =
         for %{name: name, input: input, records: records} <- ExtFit.Fixtures.decoded(),
@@ -61,8 +63,9 @@ defmodule ExtFit.DecodeStreamChunkedTest do
         |> Task.async_stream(
           fn {name, input} ->
             for opts <- @option_sets,
+                expected = run(Decode.stream(input, opts)),
                 size <- chunk_sizes(input),
-                run(Decode.stream(chunked(input, size), opts)) !== run(Decode.stream(input, opts)),
+                run(Decode.stream(chunked(input, size), opts)) !== expected,
                 do: "#{name} chunked by #{size} with #{inspect(opts)}"
           end,
           ordered: false,
@@ -84,6 +87,7 @@ defmodule ExtFit.DecodeStreamChunkedTest do
     end
 
     @tag :slow
+    @tag timeout: 300_000
     test "equal the binary stream's for every fixture at every chunk size" do
       sizes = [1, 2, 3, 7, 64, 4096]
 
@@ -101,10 +105,10 @@ defmodule ExtFit.DecodeStreamChunkedTest do
             opt_sets = if matching[name], do: [[], [verify_crc: false]], else: [[verify_crc: false]]
 
             for opts <- opt_sets,
+                expected = run(Decode.stream(input, opts)),
                 size <- sizes ++ [max(byte_size(input), 1)],
                 # drain_on_error: true, so an error's rest runs to the end of the input like the binary's.
-                run(Decode.stream(chunked(input, size), [drain_on_error: true] ++ opts)) !==
-                  run(Decode.stream(input, opts)),
+                run(Decode.stream(chunked(input, size), [drain_on_error: true] ++ opts)) !== expected,
                 do: "#{name} chunked by #{size} with #{inspect(opts)}"
           end,
           ordered: false,
@@ -171,6 +175,8 @@ defmodule ExtFit.DecodeStreamChunkedTest do
   end
 
   describe "a framing error with verify_crc: false and drain_on_error: true" do
+    # Decodes every fixture many times, which can take over 60 seconds on a 4-core CI runner.
+    @tag timeout: 300_000
     test "has the reason, the records and the rest of the binary stream, for every fixture and chunk size" do
       opts = [verify_crc: false, drain_on_error: true]
 
@@ -179,9 +185,10 @@ defmodule ExtFit.DecodeStreamChunkedTest do
         |> Task.async_stream(
           fn path ->
             input = File.read!(path)
+            expected = run(Decode.stream(input, opts))
 
             for size <- chunk_sizes(input),
-                run(Decode.stream(chunked(input, size), opts)) !== run(Decode.stream(input, opts)),
+                run(Decode.stream(chunked(input, size), opts)) !== expected,
                 do: "#{Path.basename(path)} chunked by #{size}"
           end,
           ordered: false,
@@ -586,7 +593,11 @@ defmodule ExtFit.DecodeStreamChunkedTest do
       input = fixture("Activity.fit")
       parent = self()
 
-      source = Stream.map(chunked(input, 100), fn chunk -> send(parent, :pulled) && chunk end)
+      source =
+        Stream.map(chunked(input, 100), fn chunk ->
+          send(parent, :pulled)
+          chunk
+        end)
 
       assert [_, _, _] = Enum.take(Decode.stream(source), 3)
       assert_received :pulled
@@ -602,7 +613,10 @@ defmodule ExtFit.DecodeStreamChunkedTest do
         (good <> good)
         |> chunked(chunk_size)
         |> Stream.with_index(1)
-        |> Stream.map(fn {chunk, index} -> send(parent, {:pulled, index}) && chunk end)
+        |> Stream.map(fn {chunk, index} ->
+          send(parent, {:pulled, index})
+          chunk
+        end)
 
       assert [_ | _] = source |> Decode.stream() |> Stream.take_while(&(not match?(%FitCrc{}, &1))) |> Enum.to_list()
 
