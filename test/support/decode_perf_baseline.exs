@@ -12,20 +12,20 @@
 #
 # and review the diff of this file.
 %{
-  versions: %{otp: "28", elixir: "1.20"},
+  versions: %{otp: "29", elixir: "1.20"},
   fixtures: %{
     "2023-06-04-garmin-955-running.fit" => %{
-      reductions: 14_062_563,
-      allocated_words: 17_645_940,
-      peak_heap_words: 2_108_362
+      reductions: 12_791_712,
+      allocated_words: 17_174_966,
+      peak_heap_words: 2_202_786
     },
-    "Activity.fit" => %{reductions: 24_421, allocated_words: 30_837, peak_heap_words: 4437},
+    "Activity.fit" => %{reductions: 22_403, allocated_words: 30_160, peak_heap_words: 4593},
     "activity-large-fenxi2-multisport.fit" => %{
-      reductions: 39_706_668,
-      allocated_words: 48_166_800,
-      peak_heap_words: 5_548_311
+      reductions: 35_359_961,
+      allocated_words: 46_155_488,
+      peak_heap_words: 5_602_527
     },
-    "avg-speed.fit" => %{reductions: 26_456_712, allocated_words: 33_478_127, peak_heap_words: 4_289_942},
-    "compressed-speed-distance.fit" => %{reductions: 543_208, allocated_words: 736_245, peak_heap_words: 145_598}
+    "avg-speed.fit" => %{reductions: 24_306_381, allocated_words: 33_163_388, peak_heap_words: 4_421_378},
+    "compressed-speed-distance.fit" => %{reductions: 475_219, allocated_words: 685_548, peak_heap_words: 137_417}
   }
 }

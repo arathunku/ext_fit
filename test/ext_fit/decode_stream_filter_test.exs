@@ -26,6 +26,8 @@ defmodule ExtFit.DecodeStreamFilterTest do
   @sweep_bytes 5_000
 
   describe "a filtered stream" do
+    # Decodes every fixture many times, which can take over 60 seconds on a 4-core CI runner.
+    @tag timeout: 300_000
     test "yields what the unfiltered stream yields for the kept kinds, for every fixture and option set" do
       # Decoded in tasks, which copy the records: only `===` is compared here, not shared terms.
       fixtures =

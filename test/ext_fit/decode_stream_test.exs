@@ -14,6 +14,8 @@ defmodule ExtFit.DecodeStreamTest do
                     ["strava-android-app-201.10-b1218918.fit"]
 
   describe "a valid file" do
+    # Decodes every fixture many times, which can take over 60 seconds on a 4-core CI runner.
+    @tag timeout: 300_000
     test "streams the records decode/2 returns, under each option set" do
       # Decoded in tasks, which copy the records: only `===` is compared here, not shared terms.
       fixtures =
